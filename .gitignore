@@ -9,3 +9,5 @@ dist-ssr
 .vite
 supabase/.temp
 supabase/.branches
+
+tsconfig.tsbuildinfo
