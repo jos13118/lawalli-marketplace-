@@ -31,6 +31,10 @@
         {
           "key": "Cache-Control",
           "value": "no-cache"
+        },
+        {
+          "key": "X-Lawalli-Deploy",
+          "value": "v2"
         }
       ]
     },
