@@ -1,0 +1,27 @@
+# LAWALLI GAMING ACCOUNT SALES - robots.txt
+#
+# NOTE: The Sitemap URL below uses a PLACEHOLDER domain (lawalli-gaming.vercel.app).
+# Replace it with the final production domain once the custom domain is configured.
+
+User-agent: *
+Allow: /
+
+# Private / authenticated areas - never index
+Disallow: /admin
+Disallow: /seller
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /messages
+Disallow: /orders
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+
+# Public content stays crawlable on purpose (do NOT add these):
+#   /product/  - product detail pages
+#   /browse    - marketplace browse
+#   /categories - category listing
+#   /seller/<username> - public seller profiles
+
+Sitemap: https://lawalli-gaming.vercel.app/sitemap.xml

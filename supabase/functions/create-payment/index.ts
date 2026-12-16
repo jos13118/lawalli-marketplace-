@@ -1,0 +1,94 @@
+// POST /functions/v1/create-payment
+// Creates a hosted checkout session with the selected provider.
+// The order is NEVER marked paid here — only `verify-payment` or a signed
+// provider webhook can do that, after the provider itself confirms the money.
+
+import { corsHeaders, json } from '../_shared/payments.ts';
+import { createPayment, isProvider } from '../_shared/providers.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const ADMIN = createClient(
+  Deno.env.get('SUPABASE_URL')!,
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  { auth: { persistSession: false } },
+);
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  try {
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const token = authHeader.replace('Bearer ', '');
+    const { data: userData, error: userError } = await ADMIN.auth.getUser(token);
+    if (userError || !userData?.user) return json({ error: 'Unauthorized' }, 401);
+
+    const body = await req.json();
+    const orderId: string | undefined = body?.order_id;
+    const provider: string | undefined = body?.provider;
+    const country: string = (body?.country ?? '').toUpperCase();
+
+    if (!orderId) return json({ error: 'order_id is required' }, 400);
+    if (!provider || !isProvider(provider)) return json({ error: 'Unsupported payment provider' }, 400);
+
+    const { data: order, error: orderError } = await ADMIN
+      .from('orders')
+      .select('id, reference, buyer_id, status, total_usd, currency, buyer_note')
+      .eq('id', orderId)
+      .single();
+
+    if (orderError || !order) return json({ error: 'Order not found' }, 404);
+    if (order.buyer_id !== userData.user.id) return json({ error: 'Not your order' }, 403);
+    if (!['pending_payment', 'payment_processing'].includes(order.status)) {
+      return json({ error: `Order is not payable (status: ${order.status})` }, 409);
+    }
+
+    // Provider eligibility: administrator switch + country/currency support.
+    const { data: settingsRow } = await ADMIN.from('settings').select('value').eq('key', 'payment_providers').single();
+    const providers: Array<Record<string, unknown>> = settingsRow?.value ?? [];
+    const config = providers.find((p) => p.id === provider);
+
+    if (!config || config.enabled !== true) return json({ error: 'Payment provider is disabled' }, 403);
+    const supportedCountries = (config.countries as string[] | undefined) ?? [];
+    const supportedCurrencies = (config.currencies as string[] | undefined) ?? [];
+    if (country && supportedCountries.length && !supportedCountries.includes(country)) {
+      return json({ error: `${config.name} is not available in ${country}` }, 400);
+    }
+    if (supportedCurrencies.length && !supportedCurrencies.includes(order.currency)) {
+      return json({ error: `${config.name} does not support ${order.currency}` }, 400);
+    }
+
+    const { data: profile } = await ADMIN.from('profiles').select('email, username').eq('id', userData.user.id).single();
+    const email = userData.user.email ?? `${profile?.username ?? 'buyer'}@lawalli.local`;
+
+    const { data: urlSetting } = await ADMIN.from('settings').select('value').eq('key', 'platform').single();
+    const siteUrl = (urlSetting?.value as { site_url?: string } | undefined)?.site_url
+      ?? Deno.env.get('SITE_URL')
+      ?? 'http://localhost:5173';
+
+    const result = await createPayment(provider, {
+      reference: order.reference,
+      amountUsd: Number(order.total_usd),
+      currency: order.currency,
+      email,
+      callbackUrl: `${siteUrl}/checkout/callback?order=${order.id}`,
+      description: `Lawalli order ${order.reference}`,
+    });
+
+    await ADMIN.from('payments').update({
+      provider,
+      provider_reference: result.providerReference,
+      status: 'pending',
+    }).eq('order_id', order.id).eq('status', 'pending');
+
+    await ADMIN.from('orders').update({
+      status: 'payment_processing',
+      payment_provider: provider,
+      payment_reference: result.providerReference,
+    }).eq('id', order.id);
+
+    return json({ url: result.redirectUrl, reference: order.reference, provider_reference: result.providerReference });
+  } catch (err) {
+    console.error('create-payment error', err);
+    return json({ error: err instanceof Error ? err.message : 'Payment initialization failed' }, 500);
+  }
+});

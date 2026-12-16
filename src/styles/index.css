@@ -1,0 +1,160 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --header-height: 68px;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink-950 font-sans text-ink-100;
+    background-image: radial-gradient(ellipse at top, rgba(34, 211, 238, 0.05), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display font-semibold tracking-tight text-white;
+  }
+
+  ::selection {
+    @apply bg-gold-500/30 text-white;
+  }
+
+  * {
+    @apply border-ink-700;
+  }
+
+  input, select, textarea {
+    @apply text-ink-100;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-ink-400;
+  }
+
+  /* Dark, unobtrusive scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #080b14;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #232d48;
+    border-radius: 999px;
+    border: 2px solid #080b14;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #33405f;
+  }
+
+  :focus-visible {
+    outline: 2px solid #f2a900;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .container-app {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .card {
+    @apply rounded-2xl border border-ink-700/80 bg-ink-850/80 shadow-card backdrop-blur;
+  }
+
+  .card-hover {
+    @apply transition duration-200 hover:border-gold-500/40 hover:-translate-y-0.5;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-gold-500 text-ink-950 hover:bg-gold-400 shadow-[0_8px_24px_-12px_rgba(242,169,0,0.8)];
+  }
+
+  .btn-secondary {
+    @apply btn border border-ink-600 bg-ink-800 text-ink-100 hover:border-gold-500/50 hover:text-white;
+  }
+
+  .btn-ghost {
+    @apply btn text-ink-200 hover:bg-ink-800 hover:text-white;
+  }
+
+  .btn-danger {
+    @apply btn border border-danger-500/40 bg-danger-500/10 text-danger-400 hover:bg-danger-500/20;
+  }
+
+  .btn-volt {
+    @apply btn bg-volt-500 text-ink-950 hover:bg-volt-400;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-ink-600 bg-ink-900/80 px-3.5 py-2.5 text-sm text-ink-100
+      placeholder:text-ink-400 transition focus:border-gold-500/60 focus:outline-none focus:ring-2 focus:ring-gold-500/20
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink-200;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-600 bg-ink-800 px-3 py-1.5 text-xs font-medium text-ink-200 transition;
+  }
+
+  .chip:hover {
+    @apply border-gold-500/50 text-white;
+  }
+
+  .chip-active {
+    @apply border-gold-500/70 bg-gold-500/15 text-gold-300;
+  }
+
+  .table-app {
+    @apply w-full text-sm;
+  }
+
+  .table-app thead th {
+    @apply border-b border-ink-700 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-ink-400;
+  }
+
+  .table-app tbody td {
+    @apply border-b border-ink-700/60 px-4 py-3 align-middle text-ink-200;
+  }
+
+  .table-app tbody tr {
+    @apply transition hover:bg-ink-800/60;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-ink-800;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-gold-300 via-gold-400 to-volt-400 bg-clip-text text-transparent;
+  }
+
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}

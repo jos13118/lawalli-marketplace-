@@ -1,0 +1,27 @@
+SITEMAP NOTE — dynamic product URLs
+===================================
+
+public/sitemap.xml contains ONLY the static routes of the app
+(/, /browse, /categories, /help, /terms, /privacy, /sell).
+
+Product URLs (/product/<slug>) and public seller profiles (/seller/<username>)
+are NOT listed, because this project has no build-time data fetch: the Vite
+build (npm run build) cannot query the Supabase database to enumerate listings.
+
+To add them once the production domain is known, append them with one of:
+
+  1. A small Vercel Edge Function (or serverless function) that queries the
+     Supabase `products` table for published listings and rewrites/serves
+     /sitemap.xml dynamically, merging the static URLs above with
+     <loc>https://YOUR-DOMAIN/product/&lt;slug&gt;</loc> entries.
+
+  2. An ISR / scheduled regeneration step (e.g. a Vercel Cron Job) that
+     regenerates public/sitemap.xml on a fixed interval and deploys it, or
+     writes it to Supabase Storage/Edge Config and redirects /sitemap.xml
+     there.
+
+Until then, crawlers will still discover product pages by following links
+from /browse, /categories and the home page (robots.txt allows /product/).
+
+Remember: replace the placeholder base URL https://lawalli-gaming.vercel.app
+in both public/sitemap.xml and public/robots.txt with the final domain.
