@@ -28,6 +28,7 @@ export const PROVIDER_ICONS: Record<string, string> = {
   flutterwave: '🟣',
   stripe: '💳',
   paypal: '🅿️',
+  monime: '🧡',
 };
 
 export const PROVIDER_LABELS: Record<string, string> = {
@@ -35,6 +36,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
   flutterwave: 'Flutterwave',
   stripe: 'Stripe',
   paypal: 'PayPal',
+  monime: 'Monime',
 };
 
 export const WITHDRAWAL_METHODS = [
@@ -46,6 +48,17 @@ export const WITHDRAWAL_METHODS = [
 
 /** Used when Supabase is not connected yet (demo mode) so checkout still works. */
 export const FALLBACK_PROVIDERS: PaymentProviderDef[] = [
+  {
+    id: 'monime',
+    name: 'Monime',
+    kind: 'gateway',
+    enabled: true,
+    test_mode: true,
+    countries: ['SL'],
+    currencies: ['SLE', 'USD'],
+    methods: ['mobile_money', 'card', 'bank_transfer', 'ussd', 'wallet'],
+    note: "Sierra Leone's gateway — Orange Money, Afrimoney, cards, banks & wallets.",
+  },
   {
     id: 'paystack',
     name: 'Paystack',

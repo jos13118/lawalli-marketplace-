@@ -1,4 +1,4 @@
-// Provider adapters: Paystack, Flutterwave, Stripe, PayPal.
+// Provider adapters: Paystack, Flutterwave, Stripe, PayPal, Monime.
 // Every adapter returns a redirect URL for the buyer and, on verification,
 // the authoritative amount/currency reported by the provider itself.
 
@@ -222,9 +222,104 @@ async function paypalVerify(a: VerifyArgs): Promise<ProviderVerification> {
 }
 
 // ---------------------------------------------------------------------------
+// Monime  (https://docs.monime.io) — Sierra Leone gateway (Orange Money,
+// Afrimoney, cards, banks, wallets). Creates a Monime-hosted checkout session
+// and confirms it server-to-server by re-reading the session status.
+// ---------------------------------------------------------------------------
+const MONIME_API = 'https://api.monime.io';
+
+function monimeHeaders(idempotencyKey?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${requireSecret('MONIME_ACCESS_TOKEN')}`,
+    'Monime-Space-Id': requireSecret('MONIME_SPACE_ID'),
+    'Content-Type': 'application/json',
+  };
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  return headers;
+}
+
+function monimeError(data: Record<string, unknown> | null, status: number): string {
+  const messages = data?.messages;
+  const first = Array.isArray(messages) && messages.length ? messages[0] : null;
+  if (typeof first === 'string') return first;
+  if (first && typeof first === 'object') {
+    const msg = (first as Record<string, unknown>).message ?? (first as Record<string, unknown>).title;
+    if (typeof msg === 'string') return msg;
+  }
+  if (typeof data?.message === 'string') return data.message;
+  return `Monime request failed (${status})`;
+}
+
+async function monimeCreate(a: CreateArgs): Promise<ProviderResult> {
+  const res = await fetch(`${MONIME_API}/v1/checkout-sessions`, {
+    method: 'POST',
+    headers: monimeHeaders(a.reference),
+    body: JSON.stringify({
+      name: `Lawalli order ${a.reference}`.slice(0, 150),
+      description: a.description.slice(0, 1000),
+      reference: a.reference,
+      successUrl: `${a.callbackUrl}&status=success`,
+      cancelUrl: `${a.callbackUrl}&status=cancelled`,
+      metadata: { order_reference: a.reference },
+      lineItems: [
+        {
+          type: 'custom',
+          name: a.description.slice(0, 150),
+          quantity: 1,
+          price: { currency: a.currency, value: toMinorUnits(a.amountUsd, a.currency) },
+        },
+      ],
+    }),
+  });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const session = data?.result as Record<string, unknown> | undefined;
+  if (!res.ok || data?.success !== true || !session?.id || !session?.redirectUrl) {
+    throw new Error(monimeError(data, res.status));
+  }
+  return {
+    providerReference: session.id as string,
+    redirectUrl: session.redirectUrl as string,
+    raw: data as Record<string, unknown>,
+  };
+}
+
+async function monimeVerify(a: VerifyArgs): Promise<ProviderVerification> {
+  const res = await fetch(`${MONIME_API}/v1/checkout-sessions/${encodeURIComponent(a.providerReference)}`, {
+    headers: monimeHeaders(),
+  });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const session = data?.result as Record<string, unknown> | undefined;
+  const lineItems = ((session?.lineItems as Record<string, unknown> | undefined)?.data ?? []) as Array<
+    Record<string, unknown>
+  >;
+
+  // Sum the session's line-item prices (minor units) to confirm the amount.
+  let totalMinor = 0;
+  let priced = false;
+  let currency: string | undefined;
+  for (const item of lineItems) {
+    const price = (item?.price ?? item?.unitPrice ?? item?.unit_price) as Record<string, unknown> | undefined;
+    const value = price?.value ?? item?.priceValue;
+    if (typeof value === 'number') {
+      totalMinor += value;
+      priced = true;
+      if (typeof price?.currency === 'string') currency = price.currency;
+    }
+  }
+
+  return {
+    verified: res.ok && data?.success === true && session?.status === 'completed',
+    amount: priced ? totalMinor / 100 : undefined,
+    currency,
+    method: 'hosted_checkout',
+    raw: (data ?? {}) as Record<string, unknown>,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
-export const PROVIDERS = ['paystack', 'flutterwave', 'stripe', 'paypal'] as const;
+export const PROVIDERS = ['paystack', 'flutterwave', 'stripe', 'paypal', 'monime'] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export function isProvider(value: string): value is ProviderId {
@@ -237,6 +332,7 @@ export function createPayment(provider: ProviderId, args: CreateArgs): Promise<P
     case 'flutterwave': return flutterwaveCreate(args);
     case 'stripe': return stripeCreate(args);
     case 'paypal': return paypalCreate(args);
+    case 'monime': return monimeCreate(args);
   }
 }
 
@@ -246,5 +342,6 @@ export function verifyPayment(provider: ProviderId, args: VerifyArgs): Promise<P
     case 'flutterwave': return flutterwaveVerify(args);
     case 'stripe': return stripeVerify(args);
     case 'paypal': return paypalVerify(args);
+    case 'monime': return monimeVerify(args);
   }
 }
