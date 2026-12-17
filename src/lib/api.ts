@@ -412,7 +412,10 @@ export const api = {
       return (data as DeliveredCredential[]) ?? [];
     },
 
-    async markDelivered(orderId: string, evidence: Array<{ label: string; at: string }>): Promise<void> {
+    async markDelivered(
+      orderId: string,
+      evidence: Array<{ label: string; at: string; path?: string; url?: string; note?: string }>,
+    ): Promise<void> {
       const { error } = await supabase.rpc('mark_item_delivered', {
         p_order_id: orderId,
         p_evidence: evidence,

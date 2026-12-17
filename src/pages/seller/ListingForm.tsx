@@ -11,12 +11,15 @@ import {
   ShieldCheck,
   PackageCheck,
   Coins,
+  Upload,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../lib/i18n';
 import { placeholderCover } from '../../lib/covers';
+import { uploadProductImage } from '../../lib/storage';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import { Spinner, LoadingBlock } from '../../components/ui/Feedback';
 import { Badge } from '../../components/ui/Badge';
@@ -56,6 +59,7 @@ export default function ListingForm() {
   const editing = Boolean(id);
   const { t } = useI18n();
   const { user } = useAuth();
+  const { commissionRate } = useSettings();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -64,6 +68,8 @@ export default function ListingForm() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [imageDraft, setImageDraft] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [existingCreds, setExistingCreds] = useState<{
     account_email: string;
     locked_at: string | null;
@@ -147,6 +153,30 @@ export default function ListingForm() {
     if (!url) return;
     set('images', [...form.images, url]);
     setImageDraft('');
+  };
+
+  /** Upload screenshots straight from the seller's device into Supabase Storage. */
+  const onPickFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (!files.length) return;
+    if (!user) {
+      toast.error('Sign in first');
+      return;
+    }
+    setUploading(true);
+    try {
+      const urls: string[] = [];
+      for (const file of files) {
+        urls.push(await uploadProductImage(user.id, file));
+      }
+      set('images', [...form.images, ...urls]);
+      toast.success(urls.length === 1 ? 'Image uploaded' : `${urls.length} images uploaded`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const generateCover = () => {
@@ -337,13 +367,15 @@ export default function ListingForm() {
               <span className="font-semibold text-white">${commissionPreview.toFixed(2)}</span>
             </p>
             <p className="mt-1 flex items-center justify-between text-ink-300">
-              <span>Platform commission (10%)</span>
-              <span className="text-gold-400">−${(commissionPreview * 0.1).toFixed(2)}</span>
+              <span>Platform commission ({commissionRate}%)</span>
+              <span className="text-gold-400">
+                −${((commissionPreview * commissionRate) / 100).toFixed(2)}
+              </span>
             </p>
             <p className="mt-1 flex items-center justify-between border-t border-gold-500/20 pt-1.5">
               <span className="text-gold-200">You earn</span>
               <span className="font-semibold text-ok-400">
-                ${(commissionPreview * 0.9).toFixed(2)}
+                ${(commissionPreview * (1 - commissionRate / 100)).toFixed(2)}
               </span>
             </p>
           </div>
@@ -387,13 +419,30 @@ export default function ListingForm() {
                 <Plus className="h-4 w-4" />
               </button>
             </div>
+            <button
+              type="button"
+              className="btn-secondary shrink-0"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+              {uploading ? 'Uploading…' : 'Upload images'}
+            </button>
             <button type="button" className="btn-ghost shrink-0 text-xs" onClick={generateCover}>
               <Sparkles className="h-4 w-4" /> Generate cover
             </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              multiple
+              className="hidden"
+              onChange={(e) => void onPickFiles(e)}
+            />
           </div>
           <p className="text-xs text-ink-500">
-            First image is the cover. In production, upload images to Supabase Storage and paste the
-            public URLs here.
+            First image is the cover. Upload straight from your device (PNG, JPG or WEBP, max 5 MB
+            each) — files are stored securely in Supabase Storage, or paste an image URL.
           </p>
         </section>
 

@@ -182,7 +182,7 @@ export interface OrderItem {
   commission_usd: number;
   seller_earnings_usd: number;
   delivery_status: ItemDeliveryStatus;
-  delivery_evidence: Array<{ label?: string; url?: string; note?: string; at?: string }>;
+  delivery_evidence: Array<{ label?: string; url?: string; path?: string; note?: string; at?: string }>;
   delivered_at: string | null;
   completed_at: string | null;
   created_at: string;

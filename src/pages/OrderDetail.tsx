@@ -12,8 +12,10 @@ import {
   Loader2,
   PackageSearch,
   KeyRound,
+  Camera,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { signedUrls, DELIVERY_EVIDENCE_BUCKET } from '../lib/storage';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -67,6 +69,30 @@ export default function OrderDetail() {
     void load().catch(() => setLoading(false));
   }, [load]);
 
+  const [evidenceUrls, setEvidenceUrls] = useState<Record<string, string>>({});
+
+  // Proof-of-delivery screenshots live in a private bucket: resolve them to
+  // short-lived signed URLs (RLS still restricts access to buyer/seller/admin).
+  useEffect(() => {
+    const paths: string[] = [];
+    for (const item of order?.order_items ?? []) {
+      for (const entry of item.delivery_evidence ?? []) {
+        if (entry.path) paths.push(entry.path);
+      }
+    }
+    if (!paths.length) {
+      setEvidenceUrls({});
+      return;
+    }
+    let cancelled = false;
+    void signedUrls(DELIVERY_EVIDENCE_BUCKET, paths).then((map) => {
+      if (!cancelled) setEvidenceUrls(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [order]);
+
   const run = async (action: () => Promise<unknown>, successMessage: string) => {
     setBusy(true);
     try {
@@ -106,6 +132,9 @@ export default function OrderDetail() {
   }
 
   const items = order.order_items ?? [];
+  const evidenceEntries = items.flatMap((item) =>
+    (item.delivery_evidence ?? []).map((entry) => ({ item, entry })),
+  );
   const firstDeliveredAt = items.find((i) => i.delivered_at)?.delivered_at ?? null;
   const stepReached = (key: keyof typeof ACTIVE_FOR) => {
     if (key === 'ordered') return true;
@@ -368,6 +397,44 @@ export default function OrderDetail() {
                 Your note
               </h3>
               <p className="mt-2 text-sm text-ink-300">{order.buyer_note}</p>
+            </div>
+          )}
+
+          {evidenceEntries.length > 0 && (
+            <div className="card p-5">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-ink-400">
+                <Camera className="h-3.5 w-3.5 text-gold-400" /> Delivery evidence
+              </h3>
+              <ul className="mt-2 space-y-2.5">
+                {evidenceEntries.map(({ item, entry }, index) => {
+                  const src = entry.path ? evidenceUrls[entry.path] : entry.url;
+                  return (
+                    <li key={`${item.id}-${index}`} className="text-xs text-ink-300">
+                      <p>
+                        {entry.label ?? 'Evidence'}
+                        {entry.at && (
+                          <span className="text-ink-500">
+                            {' '}
+                            · {new Date(entry.at).toLocaleString()}
+                          </span>
+                        )}
+                      </p>
+                      {src && (
+                        <a href={src} target="_blank" rel="noreferrer" className="mt-1.5 inline-block">
+                          <img
+                            src={src}
+                            alt="Delivery proof"
+                            className="h-24 w-32 rounded-lg border border-ink-700 object-cover"
+                          />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
+                Visible only to the buyer, the seller and marketplace admins.
+              </p>
             </div>
           )}
 
