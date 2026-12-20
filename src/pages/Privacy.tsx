@@ -25,7 +25,7 @@ export default function Privacy() {
       <article className="card p-6">
         <H2>1. Who we are</H2>
         <P>
-          {platform.name}, based in Freetown, Sierra Leone, operates the Lawalli marketplace. This
+          {platform.name}, based in Freetown, Sierra Leone, operates the Salone Gaming Marketplace. This
           policy explains what personal data we collect, why, and the choices you have.
         </P>
 

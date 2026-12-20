@@ -73,7 +73,7 @@ export default function Register() {
       const match = currencies.find((c) => c.code === countryDef?.currency);
       if (match) setCurrency(match.code);
       await refresh();
-      toast.success('Account created — welcome to Lawalli!');
+      toast.success('Account created — welcome to Salone!');
       if (form.role === 'seller') navigate('/sell', { replace: true });
       else navigate('/', { replace: true });
     } catch (err) {

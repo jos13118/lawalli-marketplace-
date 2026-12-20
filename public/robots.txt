@@ -1,4 +1,4 @@
-# LAWALLI GAMING ACCOUNT SALES - robots.txt
+# SALONE GAMING MARKETPLACE - robots.txt
 #
 # NOTE: The Sitemap URL below uses a PLACEHOLDER domain (lawalli-gaming.vercel.app).
 # Replace it with the final production domain once the custom domain is configured.

@@ -26,7 +26,7 @@ export function placeholderCover(title: string, seed = 0): string {
 <circle cx="56" cy="27" r="5" fill="#22D3EE"/>
 </g>
 <text x="60" y="120" font-family="Space Grotesk, Arial" font-size="52" font-weight="700" fill="#fff" fill-opacity="0.96">${label.replace(/[<>&]/g, '')}</text>
-<text x="60" y="170" font-family="Inter, Arial" font-size="26" font-weight="600" fill="hsl(${hue2},85%,75%)">LAWALLI • VERIFIED LISTING</text>
+<text x="60" y="170" font-family="Inter, Arial" font-size="26" font-weight="600" fill="hsl(${hue2},85%,75%)">SALONE • VERIFIED LISTING</text>
 </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }

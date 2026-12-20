@@ -77,7 +77,7 @@ async function flutterwaveCreate(a: CreateArgs): Promise<ProviderResult> {
       customer: { email: a.email },
       redirect_url: a.callbackUrl,
       meta: { order_reference: a.reference },
-      customizations: { title: 'LAWALLI GAMING ACCOUNT SALES', description: a.description },
+      customizations: { title: 'SALONE GAMING MARKETPLACE', description: a.description },
     }),
   });
   const data = await res.json();
@@ -192,7 +192,7 @@ async function paypalCreate(a: CreateArgs): Promise<ProviderResult> {
           description: a.description,
         },
       ],
-      application_context: { brand_name: 'LAWALLI GAMING ACCOUNT SALES', return_url: a.callbackUrl, cancel_url: a.callbackUrl },
+      application_context: { brand_name: 'SALONE GAMING MARKETPLACE', return_url: a.callbackUrl, cancel_url: a.callbackUrl },
     }),
   });
   const data = await res.json();
@@ -255,7 +255,7 @@ async function monimeCreate(a: CreateArgs): Promise<ProviderResult> {
     method: 'POST',
     headers: monimeHeaders(a.reference),
     body: JSON.stringify({
-      name: `Lawalli order ${a.reference}`.slice(0, 150),
+      name: `Salone order ${a.reference}`.slice(0, 150),
       description: a.description.slice(0, 1000),
       reference: a.reference,
       successUrl: `${a.callbackUrl}&status=success`,

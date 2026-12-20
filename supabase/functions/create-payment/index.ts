@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       currency: order.currency,
       email,
       callbackUrl: `${siteUrl}/checkout/callback?order=${order.id}`,
-      description: `Lawalli order ${order.reference}`,
+      description: `Salone order ${order.reference}`,
     });
 
     await ADMIN.from('payments').update({

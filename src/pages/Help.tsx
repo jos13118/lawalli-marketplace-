@@ -78,7 +78,7 @@ export default function Help() {
     <div className="container-app py-10">
       <SectionHeading
         title={t('nav.help')}
-        subtitle="Everything you need to trade safely on Lawalli."
+        subtitle="Everything you need to trade safely on Salone."
       />
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">

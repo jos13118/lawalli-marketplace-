@@ -20,7 +20,7 @@ interface SettingsValue {
 }
 
 const DEFAULT_PLATFORM: PlatformSettings = {
-  name: 'LAWALLI GAMING ACCOUNT SALES',
+  name: 'SALONE GAMING MARKETPLACE',
   tagline: 'BUY • SELL • TRADE • WORLDWIDE.',
   country: 'SL',
   support_email: 'lawallimichael@gmail.com',

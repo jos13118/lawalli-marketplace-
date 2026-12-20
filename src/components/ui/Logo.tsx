@@ -13,18 +13,26 @@ export function LogoMark({ className = '' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="lawalli-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FFCF52" />
-          <stop offset="0.55" stopColor="#F2A900" />
-          <stop offset="1" stopColor="#22D3EE" />
+        <linearGradient id="salone-mark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6EE7A0" />
+          <stop offset="0.55" stopColor="#22C55E" />
+          <stop offset="1" stopColor="#16A34A" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="14" fill="#080B14" />
-      <path
-        d="M16 14h16.5c8.6 0 14.6 5.2 14.6 13.1 0 6.1-3.6 10.4-9.3 12l10.6 12.9H37.4L27.6 40.6h-4.9v11.4H16V14zm6.7 6.1v10.6h8.9c4.6 0 7.4-2.1 7.4-5.4 0-3.3-2.8-5.2-7.4-5.2h-8.9z"
-        fill="url(#lawalli-mark)"
-      />
-      <circle cx="49" cy="17" r="4.5" fill="#22D3EE" />
+      <text
+        x="32"
+        y="43"
+        textAnchor="middle"
+        fontFamily="'Space Grotesk', Arial, sans-serif"
+        fontSize="28"
+        fontWeight="700"
+        letterSpacing="-1"
+        fill="url(#salone-mark)"
+      >
+        SM
+      </text>
+      <circle cx="53" cy="13" r="3.5" fill="#6EE7A0" />
     </svg>
   );
 }
@@ -34,16 +42,16 @@ export function Logo({ size = 'md', showText = true, className = '' }: LogoProps
     <Link
       to="/"
       className={`group flex items-center gap-2.5 ${className}`}
-      aria-label="LAWALLI GAMING ACCOUNT SALES — home"
+      aria-label="SALONE GAMING MARKETPLACE — home"
     >
-      <LogoMark className={`${MARK_SIZES[size]} shrink-0 ring-1 ring-gold-500/30 transition group-hover:ring-gold-500/70`} />
+      <LogoMark className={`${MARK_SIZES[size]} shrink-0 ring-1 ring-ok-500/40 transition group-hover:ring-ok-500/80`} />
       {showText && (
         <span className="flex flex-col leading-none">
           <span className="font-display text-base font-bold tracking-wide text-white sm:text-lg">
-            LAWALLI
+            SALONE GAMING
           </span>
-          <span className="text-[9px] font-semibold tracking-[0.22em] text-gold-500 sm:text-[10px]">
-            GAMING ACCOUNT SALES
+          <span className="text-[9px] font-semibold tracking-[0.22em] text-ok-400 sm:text-[10px]">
+            MARKETPLACE
           </span>
         </span>
       )}

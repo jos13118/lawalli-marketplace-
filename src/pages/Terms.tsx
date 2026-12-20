@@ -25,7 +25,7 @@ export default function Terms() {
       <article className="card p-6">
         <H2>1. About this platform</H2>
         <P>
-          {platform.name} (“Lawalli”, “we”, “us”) is an international multi-vendor marketplace
+          {platform.name} (“Salone”, “we”, “us”) is an international multi-vendor marketplace
           operated from Sierra Leone, West Africa, enabling registered sellers to offer gaming
           accounts and digital gaming products to buyers worldwide. By creating an account or using
           the platform you agree to these Terms.
@@ -41,7 +41,7 @@ export default function Terms() {
 
         <H2>3. The marketplace role, escrow and delivery</H2>
         <P>
-          Lawalli is a marketplace, not a party to the underlying sale. Payments made through the
+          Salone is a marketplace, not a party to the underlying sale. Payments made through the
           platform are held until the buyer confirms delivery (“escrow”). Seller earnings are
           released only when (a) the payment has been verified with the payment provider and
           (b) the delivery is confirmed by the buyer or accepted through dispute resolution.
@@ -87,7 +87,7 @@ export default function Terms() {
 
         <H2>8. Liability</H2>
         <P>
-          To the maximum extent permitted by law, Lawalli is not liable for indirect or
+          To the maximum extent permitted by law, Salone is not liable for indirect or
           consequential losses, lost game progress, publisher-side bans, or disputes between users,
           except where caused by our own gross negligence. Our total liability is limited to the
           commissions collected on the order in question. Nothing in these Terms limits liability
@@ -96,7 +96,7 @@ export default function Terms() {
 
         <H2>9. Intellectual property</H2>
         <P>
-          The Lawalli name, logo, layout and content are the property of {platform.name}. Game
+          The Salone name, logo, layout and content are the property of {platform.name}. Game
           titles, trademarks and assets remain the property of their respective publishers; we are
           not affiliated with, endorsed by or sponsored by any game publisher.
         </P>

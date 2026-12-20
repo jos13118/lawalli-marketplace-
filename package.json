@@ -2,7 +2,7 @@
   "name": "lawalli-marketplace",
   "private": true,
   "version": "1.0.0",
-  "description": "LAWALLI GAMING ACCOUNT SALES — international multi-vendor gaming marketplace (BUY • SELL • TRADE • WORLDWIDE).",
+  "description": "SALONE GAMING MARKETPLACE — international multi-vendor gaming marketplace (BUY • SELL • TRADE • WORLDWIDE).",
   "type": "module",
   "scripts": {
     "dev": "vite",

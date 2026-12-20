@@ -135,7 +135,7 @@ export default function Sell() {
 
       {/* benefits */}
       <section className="container-app py-12">
-        <SectionHeading title="Why sell on Lawalli" />
+        <SectionHeading title="Why sell on Salone" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BENEFITS.map((benefit) => {
             const Icon = benefit.icon;
