@@ -54,15 +54,13 @@ export function Footer() {
             <li className="inline-flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5" /> Freetown, Sierra Leone
             </li>
-            <li><Link className="hover:text-gold-400" to="/terms">{t('footer.terms')}</Link></li>
-            <li><Link className="hover:text-gold-400" to="/privacy">{t('footer.privacy')}</Link></li>
           </ul>
         </nav>
 
         <div>
           <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-300">Payments</h3>
           <div className="flex flex-wrap gap-2 text-xs font-semibold text-ink-300">
-            {['Paystack', 'Flutterwave', 'Stripe', 'PayPal', 'Visa', 'Mastercard', 'Mobile Money'].map((p) => (
+            {['Monime', 'Mobile Money', 'Bank Transfer'].map((p) => (
               <span key={p} className="rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-1.5">
                 {p}
               </span>
@@ -80,21 +78,19 @@ export function Footer() {
           <p>
             © {new Date().getFullYear()} {platform.name}. {t('footer.rights')}
           </p>
+          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link className="hover:text-gold-400" to="/privacy">
+              {t('footer.privacy')}
+            </Link>
+            <span aria-hidden="true" className="text-ink-700">
+              ·
+            </span>
+            <Link className="hover:text-gold-400" to="/terms">
+              {t('footer.terms')}
+            </Link>
+          </p>
           <p>{t('footer.madeIn')}</p>
         </div>
-        <p className="container-app pb-4 text-center text-xs text-ink-400">
-          {t('footer.moreInfo')}{' '}
-          <a href="tel:+23279878610" className="font-semibold text-gold-400 hover:underline">
-            +232 79878610
-          </a>{' '}
-          {t('footer.emailUs')}{' '}
-          <a
-            href="mailto:joshualawalli474@gmail.com"
-            className="font-semibold text-gold-400 hover:underline"
-          >
-            joshualawalli474@gmail.com
-          </a>
-        </p>
         <p className="container-app pb-6 text-center text-[11px] text-ink-600">{t('footer.notAffiliated')}</p>
       </div>
     </footer>
