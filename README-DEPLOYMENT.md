@@ -57,7 +57,7 @@ Copy `.env.example` to `.env` locally and add the same keys in **Vercel → Proj
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase Dashboard → Project Settings → API → Project URL | *(empty)* |
 | `VITE_SUPABASE_ANON_KEY` | Supabase Dashboard → Project Settings → API → `anon public` key | *(empty)* |
-| `VITE_SITE_URL` | Your canonical production URL (placeholder: `https://salone-marketplace.vercel.app`) | *(empty)* |
+| `VITE_SITE_URL` | Your canonical production URL (placeholder: `https://salone-gaming.vercel.app`) | *(empty)* |
 | `VITE_PAYSTACK_PUBLIC_KEY` | Paystack Dashboard → Settings → API Keys → Public key | *(empty)* |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe Dashboard → Developers → API keys → Publishable key | *(empty)* |
 | `VITE_PAYPAL_CLIENT_ID` | PayPal Developer Dashboard → Apps & Credentials → Client ID | *(empty)* |
@@ -145,11 +145,11 @@ Project ref for this project: **`xtexxmpfpzvcmxleciqc`**.
 
 ## 7. Custom domain + HTTPS
 
-1. In Vercel: **Project → Settings → Domains → Add** → enter your domain (e.g. `salone-marketplace.vercel.app` is the placeholder; add your real domain here).
+1. In Vercel: **Project → Settings → Domains → Add** → enter your domain (e.g. `salone-gaming.vercel.app` is the placeholder; add your real domain here).
 2. At your DNS registrar, add the record Vercel shows (typically an `A` record pointing to Vercel's apex IP, or a `CNAME` for `www` to `cname.vercel-dns.com`).
 3. Wait for Vercel to detect the DNS record — **HTTPS is provisioned automatically** (managed Let's Encrypt certificates, auto-renewal).
 4. Set the production domain as the project's primary domain so all other hosts redirect to it.
-5. After the domain is live, replace the placeholder URL `https://salone-marketplace.vercel.app` everywhere it appears:
+5. After the domain is live, replace the placeholder URL `https://salone-gaming.vercel.app` everywhere it appears:
    - `public/robots.txt` (`Sitemap:` line)
    - `public/sitemap.xml` (all `<loc>` entries)
    - `index.html` (canonical, `og:url`, `og:image`, `twitter:image`, JSON-LD)

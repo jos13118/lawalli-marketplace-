@@ -1,6 +1,6 @@
 # SALONE GAMING MARKETPLACE - robots.txt
 #
-# NOTE: The Sitemap URL below uses a PLACEHOLDER domain (salone-marketplace.vercel.app).
+# NOTE: The Sitemap URL below uses a PLACEHOLDER domain (salone-gaming.vercel.app).
 # Replace it with the final production domain once the custom domain is configured.
 
 User-agent: *
@@ -24,4 +24,4 @@ Disallow: /forgot-password
 #   /categories - category listing
 #   /seller/<username> - public seller profiles
 
-Sitemap: https://salone-marketplace.vercel.app/sitemap.xml
+Sitemap: https://salone-gaming.vercel.app/sitemap.xml

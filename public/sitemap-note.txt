@@ -23,5 +23,5 @@ To add them once the production domain is known, append them with one of:
 Until then, crawlers will still discover product pages by following links
 from /browse, /categories and the home page (robots.txt allows /product/).
 
-Remember: replace the placeholder base URL https://salone-marketplace.vercel.app
+Remember: replace the placeholder base URL https://salone-gaming.vercel.app
 in both public/sitemap.xml and public/robots.txt with the final domain.
