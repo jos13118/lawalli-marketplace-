@@ -24,7 +24,7 @@
           "value": "no-cache"
         },
         {
-          "key": "X-Lawalli-Deploy",
+          "key": "X-Salone-Deploy",
           "value": "v2"
         }
       ]
