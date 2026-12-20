@@ -1,4 +1,4 @@
-// Shared helpers for Lawalli payment edge functions.
+// Shared helpers for Salone payment edge functions.
 // Runs on Supabase Edge Functions (Deno).
 
 export const corsHeaders: Record<string, string> = {
