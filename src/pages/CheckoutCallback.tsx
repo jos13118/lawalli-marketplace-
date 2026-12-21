@@ -16,14 +16,23 @@ import { useI18n } from '../lib/i18n';
 import { StatusPill } from '../components/ui/Badge';
 import { LoadingBlock, EmptyState } from '../components/ui/Feedback';
 import { DeliveryModal } from '../components/account/DeliveryModal';
+import { formatMoney } from '../lib/currencies';
 import type { Order } from '../types';
 
 export default function CheckoutCallback() {
   const { t } = useI18n();
-  const { money } = useSettings();
+  const { money, currencies } = useSettings();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+
+  // The gateway charges the order's OWN currency (e.g. SLE), so the payment
+  // page must show that amount — not whatever currency the viewer happens to
+  // have selected, which could differ from what will actually be charged.
+  const orderMoney = (amountUsd: number, code?: string | null) => {
+    const def = code ? currencies.find((c) => c.code === code.toUpperCase()) : undefined;
+    return def ? formatMoney(amountUsd, def) : money(amountUsd);
+  };
 
   const orderId = params.get('order');
   const status = params.get('status') ?? 'success';
@@ -208,7 +217,7 @@ export default function CheckoutCallback() {
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-ink-400">{t('common.total')}</dt>
-                    <dd className="font-semibold text-gold-400">{money(order.total_usd)}</dd>
+                    <dd className="font-semibold text-gold-400">{orderMoney(order.total_usd, order.currency)}</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-ink-400">{t('common.status')}</dt>
@@ -334,7 +343,7 @@ export default function CheckoutCallback() {
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-400">{t('common.total')}</dt>
-                  <dd className="font-semibold text-gold-400">{money(order.total_usd)}</dd>
+                  <dd className="font-semibold text-gold-400">{orderMoney(order.total_usd, order.currency)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-400">{t('common.status')}</dt>

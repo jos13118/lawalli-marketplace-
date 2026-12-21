@@ -78,9 +78,15 @@ Deno.serve(async (req) => {
     })();
 
     const { data: urlSetting } = await ADMIN.from('settings').select('value').eq('key', 'platform').single();
-    const siteUrl = (urlSetting?.value as { site_url?: string } | undefined)?.site_url
-      ?? Deno.env.get('SITE_URL')
-      ?? 'http://localhost:5173';
+    // Where the buyer comes back to. Never fall through to localhost in
+    // production — that would hand a real buyer a dead URL.
+    const origin = req.headers.get('origin') ?? req.headers.get('referer') ?? '';
+    const originUrl = origin ? (() => { try { return new URL(origin).origin; } catch { return ''; } })() : '';
+    const siteUrl =
+      (urlSetting?.value as { site_url?: string } | undefined)?.site_url ||
+      Deno.env.get('SITE_URL') ||
+      originUrl ||
+      'http://localhost:5173';
 
     const result = await createPayment(provider, {
       reference: order.reference,

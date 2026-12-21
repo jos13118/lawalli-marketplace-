@@ -3,8 +3,13 @@
 
 export const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  // `x-application-name` is set as a global header on our supabase-js client
+  // (src/lib/supabase.ts). Without it in this list the browser preflight fails
+  // and every function call from the site is blocked by CORS.
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, x-application-name, apikey, content-type, monime-signature, stripe-signature, x-paystack-signature, verif-hash',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
 };
 
 export function json(body: unknown, status = 200): Response {
