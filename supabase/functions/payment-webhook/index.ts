@@ -95,7 +95,7 @@ function extractReference(provider: string, payload: Record<string, unknown>): s
 
 // Monime's webhook payload nesting varies by event type, so instead of
 // hard-coding a path we collect every string in the payload and match it
-// against stored payment session ids / order references. Settlement still
+// against stored payment code ids / order references. Settlement still
 // re-queries Monime inside settleOrder(), so a wrong match cannot mark anything paid.
 function collectStrings(node: unknown, out: string[], depth = 0): void {
   if (depth > 6 || out.length > 60) return;
@@ -117,7 +117,7 @@ async function resolveMonime(payload: Record<string, unknown>): Promise<{ orderI
   collectStrings(payload, candidates);
   if (!candidates.length) return {};
 
-  // 1) a stored checkout session id (what we saved as provider_reference)
+  // 1) a stored payment code id (what we saved as provider_reference)
   const { data: payments } = await ADMIN
     .from('payments')
     .select('order_id, provider_reference')
@@ -128,7 +128,7 @@ async function resolveMonime(payload: Record<string, unknown>): Promise<{ orderI
     return { orderId: payments[0].order_id, providerReference: payments[0].provider_reference ?? undefined };
   }
 
-  // 2) the order reference we sent as `reference` on the session
+  // 2) the order reference we sent as `reference` on the payment code
   const { data: orders } = await ADMIN
     .from('orders')
     .select('id')
@@ -160,14 +160,31 @@ Deno.serve(async (req) => {
     const payload = JSON.parse(rawBody || '{}') as Record<string, unknown>;
 
     if (provider === 'monime') {
+      const event = payload.event as Record<string, unknown> | undefined;
+      const eventName = typeof event?.name === 'string' ? event.name : '';
+
+      // Only money-confirmed events are worth settling. Lifecycle noise
+      // (created / expired / cancelled) is acknowledged with a 200 so Monime
+      // stops retrying. Settlement itself re-queries the payment code inside
+      // settleOrder(), so even a premature event cannot mark an order paid.
+      const SETTLE_EVENTS = new Set([
+        'payment_code.completed',
+        'payment_code.processed',
+        'payment.completed',
+        'payment.processing_completed',
+        'checkout_session.completed',
+      ]);
+      if (eventName && !SETTLE_EVENTS.has(eventName)) {
+        return json({ received: true, note: `Ignored ${eventName}` }, 200);
+      }
+
       const resolved = await resolveMonime(payload);
       if (!resolved.orderId || !resolved.providerReference) {
-        return json({ received: true, note: 'No matching order/session in event' }, 200);
+        return json({ received: true, note: 'No matching payment code in event' }, 200);
       }
-      const event = payload.event as Record<string, unknown> | undefined;
       const result = await settleOrder(resolved.orderId, provider, resolved.providerReference, {
         verified_via: 'webhook',
-        event: event?.name ?? null,
+        event: eventName || null,
         event_id: event?.id ?? null,
       });
       return json({ received: true, ...result }, result.ok ? 200 : 400);

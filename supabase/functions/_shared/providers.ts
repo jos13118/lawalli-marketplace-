@@ -2,7 +2,7 @@
 // Every adapter returns a redirect URL for the buyer and, on verification,
 // the authoritative amount/currency reported by the provider itself.
 
-import { ProviderResult, ProviderVerification, requireSecret, toMinorUnits } from './payments.ts';
+import { ProviderResult, ProviderVerification, fromMinorUnits, requireSecret, toMinorUnits } from './payments.ts';
 
 export type CreateArgs = {
   reference: string;
@@ -223,15 +223,23 @@ async function paypalVerify(a: VerifyArgs): Promise<ProviderVerification> {
 
 // ---------------------------------------------------------------------------
 // Monime  (https://docs.monime.io) — Sierra Leone gateway (Orange Money,
-// Afrimoney, cards, banks, wallets). Creates a Monime-hosted checkout session
-// and confirms it server-to-server by re-reading the session status.
+// Afrimoney, cards, banks, wallets).
+//
+// Monime's hosted checkout sessions are NOT available in their test
+// environment (every /v1/checkout-sessions call returns
+// "Test mode is not supported for this endpoint"), but /v1/payment-codes
+// works in both. So we create a one-time payment code and hand the buyer the
+// USSD string to dial. Settlement still happens server-to-server by re-reading
+// the code status — the client is never trusted.
 // ---------------------------------------------------------------------------
 const MONIME_API = 'https://api.monime.io';
+const MONIME_VERSION = 'caph.2025-08-23';
 
 function monimeHeaders(idempotencyKey?: string): Record<string, string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${requireSecret('MONIME_ACCESS_TOKEN')}`,
     'Monime-Space-Id': requireSecret('MONIME_SPACE_ID'),
+    'Monime-Version': MONIME_VERSION,
     'Content-Type': 'application/json',
   };
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
@@ -251,67 +259,54 @@ function monimeError(data: Record<string, unknown> | null, status: number): stri
 }
 
 async function monimeCreate(a: CreateArgs): Promise<ProviderResult> {
-  const res = await fetch(`${MONIME_API}/v1/checkout-sessions`, {
+  const res = await fetch(`${MONIME_API}/v1/payment-codes`, {
     method: 'POST',
     headers: monimeHeaders(a.reference),
     body: JSON.stringify({
-      name: `Salone order ${a.reference}`.slice(0, 150),
-      description: a.description.slice(0, 1000),
-      reference: a.reference,
-      successUrl: `${a.callbackUrl}&status=success`,
-      cancelUrl: `${a.callbackUrl}&status=cancelled`,
+      // `name` is capped at 64 characters by Monime.
+      name: `Salone order ${a.reference}`.slice(0, 64),
+      mode: 'one_time',
+      amount: { currency: a.currency, value: toMinorUnits(a.amountUsd, a.currency) },
+      // Give the buyer an hour to dial the code before it expires.
+      duration: '1h',
+      reference: a.reference.slice(0, 64),
       metadata: { order_reference: a.reference },
-      lineItems: [
-        {
-          type: 'custom',
-          name: a.description.slice(0, 150),
-          quantity: 1,
-          price: { currency: a.currency, value: toMinorUnits(a.amountUsd, a.currency) },
-        },
-      ],
     }),
   });
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  const session = data?.result as Record<string, unknown> | undefined;
-  if (!res.ok || data?.success !== true || !session?.id || !session?.redirectUrl) {
+  const code = data?.result as Record<string, unknown> | undefined;
+  const ussd = typeof code?.ussdCode === 'string' ? code.ussdCode : '';
+  if (!res.ok || data?.success !== true || !code?.id || !ussd) {
     throw new Error(monimeError(data, res.status));
   }
   return {
-    providerReference: session.id as string,
-    redirectUrl: session.redirectUrl as string,
+    providerReference: code.id as string,
+    // Payment codes have no hosted page — create-payment builds the on-site
+    // URL that shows the buyer the USSD string to dial.
+    redirectUrl: '',
+    ussdCode: ussd,
+    expiresAt: typeof code.expireTime === 'string' ? code.expireTime : undefined,
     raw: data as Record<string, unknown>,
   };
 }
 
 async function monimeVerify(a: VerifyArgs): Promise<ProviderVerification> {
-  const res = await fetch(`${MONIME_API}/v1/checkout-sessions/${encodeURIComponent(a.providerReference)}`, {
+  const res = await fetch(`${MONIME_API}/v1/payment-codes/${encodeURIComponent(a.providerReference)}`, {
     headers: monimeHeaders(),
   });
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  const session = data?.result as Record<string, unknown> | undefined;
-  const lineItems = ((session?.lineItems as Record<string, unknown> | undefined)?.data ?? []) as Array<
-    Record<string, unknown>
-  >;
-
-  // Sum the session's line-item prices (minor units) to confirm the amount.
-  let totalMinor = 0;
-  let priced = false;
-  let currency: string | undefined;
-  for (const item of lineItems) {
-    const price = (item?.price ?? item?.unitPrice ?? item?.unit_price) as Record<string, unknown> | undefined;
-    const value = price?.value ?? item?.priceValue;
-    if (typeof value === 'number') {
-      totalMinor += value;
-      priced = true;
-      if (typeof price?.currency === 'string') currency = price.currency;
-    }
-  }
+  const code = data?.result as Record<string, unknown> | undefined;
+  const amount = code?.amount as Record<string, unknown> | undefined;
+  const minor = typeof amount?.value === 'number' ? amount.value : undefined;
+  const currency = typeof amount?.currency === 'string' ? amount.currency : undefined;
+  const status = typeof code?.status === 'string' ? code.status : '';
 
   return {
-    verified: res.ok && data?.success === true && session?.status === 'completed',
-    amount: priced ? totalMinor / 100 : undefined,
+    // Monime only reports `completed` once the money has actually landed.
+    verified: res.ok && data?.success === true && status === 'completed',
+    amount: minor !== undefined && currency ? fromMinorUnits(minor, currency) : undefined,
     currency,
-    method: 'hosted_checkout',
+    method: 'ussd',
     raw: (data ?? {}) as Record<string, unknown>,
   };
 }

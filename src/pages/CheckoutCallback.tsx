@@ -1,6 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, XCircle, Copy, PackageCheck, ArrowRight, Loader2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  XCircle,
+  Copy,
+  PackageCheck,
+  ArrowRight,
+  Loader2,
+  Smartphone,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
@@ -21,19 +29,24 @@ export default function CheckoutCallback() {
   const status = params.get('status') ?? 'success';
   const provider = params.get('provider') ?? 'paystack';
   const providerReference = params.get('reference') ?? params.get('provider_reference');
+  // Monime payment codes have no hosted page: we show the USSD string here and
+  // wait for the buyer to dial it (or for Monime's webhook to land).
+  const ussd = params.get('ussd');
+  const awaitingUssd = status === 'pending' && Boolean(ussd);
 
   const [order, setOrder] = useState<Order | null>(null);
   const [phase, setPhase] = useState<'verifying' | 'done' | 'error'>('verifying');
   const [error, setError] = useState<string | null>(null);
   const [showDelivery, setShowDelivery] = useState(false);
+  const [checking, setChecking] = useState(false);
   const attempted = useRef(false);
+  const busy = useRef(false);
 
-  useEffect(() => {
-    if (!orderId || attempted.current) return;
-    attempted.current = true;
-    let cancelled = false;
-
-    (async () => {
+  /** Re-reads the order and, once paid, unlocks the stored credentials. */
+  const syncOrder = useCallback(
+    async (opts: { verify: boolean; quiet: boolean }) => {
+      if (!orderId || busy.current) return;
+      busy.current = true;
       try {
         let loaded = await api.orders.get(orderId);
         if (!loaded) throw new Error('Order not found');
@@ -43,7 +56,7 @@ export default function CheckoutCallback() {
         const needsVerification = !['paid', 'in_delivery', 'delivered', 'completed'].includes(
           loaded.status,
         );
-        if (needsVerification && (providerReference || loaded.payment_reference)) {
+        if (opts.verify && needsVerification && (providerReference || loaded.payment_reference)) {
           await api.orders.verify(
             orderId,
             loaded.payment_provider ?? provider,
@@ -53,33 +66,93 @@ export default function CheckoutCallback() {
         }
 
         if (!loaded) throw new Error('Order not found');
-        if (cancelled) return;
+        const nowPaid = ['paid', 'in_delivery', 'delivered', 'completed'].includes(loaded.status);
         setOrder(loaded);
-        setPhase('done');
+        if (nowPaid || !opts.quiet) setPhase('done');
 
         // --- automatic account delivery ---------------------------------
         // Payment is confirmed: if this order carries login credentials the
         // server unlocks them for this buyer only, so show them right away.
-        if (['paid', 'in_delivery', 'delivered', 'completed'].includes(loaded.status)) {
+        if (nowPaid) {
           try {
             const rows = await api.orders.revealCredentials(orderId);
-            if (!cancelled && rows.length > 0) setShowDelivery(true);
+            if (rows.length > 0) setShowDelivery(true);
           } catch {
             /* order carries no account credentials (coins, items, …) */
           }
         }
         // ----------------------------------------------------------------
       } catch (err) {
-        if (cancelled) return;
+        // Still waiting for the buyer to dial the code — that is not an error.
+        if (opts.quiet) {
+          toast.info('Payment not confirmed yet. Dial the code, then check again.');
+          return;
+        }
         setError(err instanceof Error ? err.message : t('common.error'));
         setPhase('error');
+      } finally {
+        busy.current = false;
       }
-    })();
+    },
+    [orderId, provider, providerReference, t, toast],
+  );
 
+  useEffect(() => {
+    if (!orderId || awaitingUssd || attempted.current) return;
+    attempted.current = true;
+    void syncOrder({ verify: true, quiet: false });
+  }, [orderId, awaitingUssd, syncOrder]);
+
+  // Show the order summary while the buyer has not paid yet.
+  useEffect(() => {
+    if (!orderId || !awaitingUssd) return;
+    let cancelled = false;
+    api.orders
+      .get(orderId)
+      .then((o) => {
+        if (!cancelled && o) setOrder(o);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [orderId, provider, providerReference, t]);
+  }, [orderId, awaitingUssd]);
+
+  // Monime's webhook settles the order server-side; poll so the buyer sees it
+  // without having to press anything.
+  useEffect(() => {
+    if (!orderId || !awaitingUssd) return;
+    let cancelled = false;
+    const tick = async () => {
+      if (cancelled || busy.current) return;
+      const loaded = await api.orders.get(orderId).catch(() => null);
+      if (cancelled || !loaded) return;
+      setOrder(loaded);
+      if (['paid', 'in_delivery', 'delivered', 'completed'].includes(loaded.status)) {
+        setPhase('done');
+        try {
+          const rows = await api.orders.revealCredentials(orderId);
+          if (!cancelled && rows.length > 0) setShowDelivery(true);
+        } catch {
+          /* order carries no account credentials (coins, items, …) */
+        }
+      }
+    };
+    const timer = window.setInterval(() => void tick(), 6000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [orderId, awaitingUssd]);
+
+  const confirmPayment = async () => {
+    setChecking(true);
+    try {
+      await syncOrder({ verify: true, quiet: true });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   if (!orderId) {
     return (
@@ -93,6 +166,88 @@ export default function CheckoutCallback() {
             </Link>
           }
         />
+      </div>
+    );
+  }
+
+  // Monime payment code: the buyer has not dialled the USSD string yet.
+  if (awaitingUssd && phase !== 'done') {
+    return (
+      <div className="container-app py-12">
+        <div className="mx-auto max-w-xl">
+          <div className="card overflow-hidden text-center">
+            <div className="bg-gold-500/10 px-6 py-7">
+              <Smartphone className="mx-auto h-12 w-12 text-gold-400" />
+              <h1 className="mt-3 text-xl font-bold text-white">Complete your payment</h1>
+              <p className="mt-1.5 text-sm text-ink-300">
+                Dial this code on your phone to pay with Orange Money or Afrimoney.
+              </p>
+            </div>
+
+            <div className="px-6 py-6 text-left">
+              <div className="rounded-xl border border-ink-700 bg-ink-900 p-5 text-center">
+                <p className="text-xs uppercase tracking-wide text-ink-400">Dial this code</p>
+                <p className="mt-2 break-all font-mono text-2xl font-bold text-volt-400">{ussd}</p>
+                <button
+                  type="button"
+                  className="btn-secondary mt-3"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(ussd ?? '');
+                    toast.success(t('common.copied'));
+                  }}
+                >
+                  <Copy className="h-4 w-4" /> {t('common.copy')}
+                </button>
+              </div>
+
+              {order && (
+                <dl className="mt-5 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-ink-400">{t('checkout.reference')}</dt>
+                    <dd className="font-mono font-semibold text-white">{order.reference}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-ink-400">{t('common.total')}</dt>
+                    <dd className="font-semibold text-gold-400">{money(order.total_usd)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-ink-400">{t('common.status')}</dt>
+                    <dd>
+                      <StatusPill status={order.status} />
+                    </dd>
+                  </div>
+                </dl>
+              )}
+
+              <button
+                type="button"
+                className="btn-primary mt-5 w-full"
+                onClick={() => void confirmPayment()}
+                disabled={checking}
+              >
+                {checking ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                {checking ? 'Checking…' : "I've paid — check status"}
+              </button>
+
+              <p className="mt-3 text-center text-xs text-ink-400">
+                Payment is confirmed automatically. This page also re-checks every few seconds.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-center gap-4">
+            <Link to={`/orders/${orderId}`} className="text-sm text-ink-400 hover:text-gold-400">
+              {t('orders.track')}
+            </Link>
+            <Link to="/browse" className="text-sm text-ink-400 hover:text-gold-400">
+              {t('home.browseAll')}
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

@@ -1,5 +1,6 @@
 // POST /functions/v1/create-payment
-// Creates a hosted checkout session with the selected provider.
+// Creates the payment instruction with the selected provider (a hosted checkout
+// session for most gateways, a USSD payment code for Monime).
 // The order is NEVER marked paid here — only `verify-payment` or a signed
 // provider webhook can do that, after the provider itself confirms the money.
 
@@ -78,6 +79,8 @@ Deno.serve(async (req) => {
       provider,
       provider_reference: result.providerReference,
       status: 'pending',
+      // Keep Monime's own payload (USSD string, expiry, ids) for the audit log.
+      raw: { ...result.raw, ussd_code: result.ussdCode ?? null, expires_at: result.expiresAt ?? null },
     }).eq('order_id', order.id).eq('status', 'pending');
 
     await ADMIN.from('orders').update({
@@ -86,7 +89,22 @@ Deno.serve(async (req) => {
       payment_reference: result.providerReference,
     }).eq('id', order.id);
 
-    return json({ url: result.redirectUrl, reference: order.reference, provider_reference: result.providerReference });
+    // Monime payment codes have no hosted page: send the buyer to our own
+    // callback page, which shows the USSD string to dial and polls for payment.
+    const url =
+      provider === 'monime' && result.ussdCode
+        ? `${siteUrl}/checkout/callback?order=${order.id}&status=pending&provider=monime&ussd=${encodeURIComponent(
+            result.ussdCode,
+          )}`
+        : result.redirectUrl;
+
+    return json({
+      url,
+      reference: order.reference,
+      provider_reference: result.providerReference,
+      ussd_code: result.ussdCode ?? null,
+      expires_at: result.expiresAt ?? null,
+    });
   } catch (err) {
     console.error('create-payment error', err);
     return json({ error: err instanceof Error ? err.message : 'Payment initialization failed' }, 500);

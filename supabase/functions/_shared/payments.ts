@@ -45,17 +45,28 @@ function supabaseHint(name: string): string {
   return `${name} — set it with: supabase secrets set ${name}=...`;
 }
 
+const ZERO_DECIMAL = ['NGN', 'KES', 'UGX', 'TZS', 'XOF', 'JPY', 'KRW', 'VND'];
+
 /** Convert a USD amount to the provider's minor/major unit format. */
 export function toMinorUnits(amountUsd: number, currency: string): number {
-  const zeroDecimal = ['NGN', 'KES', 'UGX', 'TZS', 'XOF', 'JPY', 'KRW', 'VND'];
-  return zeroDecimal.includes(currency.toUpperCase())
+  return ZERO_DECIMAL.includes(currency.toUpperCase())
     ? Math.round(amountUsd)
     : Math.round(amountUsd * 100);
 }
 
+/** Inverse of toMinorUnits — used to compare a provider amount with ours. */
+export function fromMinorUnits(minor: number, currency: string): number {
+  return ZERO_DECIMAL.includes(currency.toUpperCase()) ? minor : minor / 100;
+}
+
 export type ProviderResult = {
   providerReference: string;
+  /** Hosted page to send the buyer to. Empty when the provider has none. */
   redirectUrl: string;
+  /** Monime payment codes: the USSD string the buyer dials to pay. */
+  ussdCode?: string;
+  /** ISO timestamp after which the payment instruction expires. */
+  expiresAt?: string;
   raw: Record<string, unknown>;
 };
 

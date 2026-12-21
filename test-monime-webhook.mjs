@@ -15,7 +15,7 @@ const sign = async (secret, t, body) => {
 };
 
 const body = JSON.stringify({
-  event: { name: 'checkout_session.completed', id: 'evt_selftest_1' },
+  event: { name: 'payment_code.completed', id: 'evt_selftest_1' },
   data: { reference: 'SELFTEST-1' },
 });
 

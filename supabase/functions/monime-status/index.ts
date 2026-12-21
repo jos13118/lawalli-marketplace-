@@ -32,7 +32,7 @@ async function probe(
       body: payload ? JSON.stringify(payload) : undefined,
     });
     const body = await res.text();
-    return { label, path, status: res.status, body: body.slice(0, 500) };
+    return { label, path, status: res.status, body: body.slice(0, 2500) };
   } catch (err) {
     return { label, path, err: String(err).slice(0, 300) };
   }
@@ -49,21 +49,60 @@ Deno.serve(async (req) => {
     return json({ error: 'MONIME_ACCESS_TOKEN / MONIME_SPACE_ID not configured' }, 500);
   }
 
+  const VER = { 'Monime-Version': 'caph.2025-08-23' };
+  const LIST_ENDPOINTS = [
+    'banks',
+    'checkout-sessions',
+    'countries',
+    'financial-accounts',
+    'financial-transactions',
+    'internal-transfers',
+    'momos',
+    'payment-codes',
+    'payments',
+    'payouts',
+    'ussd-otps',
+    'webhooks',
+  ];
+
   const probes: Probe[] = [];
-  probes.push(await probe('root / platform status', '/', token, space));
-  probes.push(await probe('checkout sessions (with Space-Id)', '/v1/checkout-sessions?limit=1', token, space));
-  probes.push(await probe('checkout sessions (NO Space-Id)', '/v1/checkout-sessions?limit=1', token, space, { withSpace: false }));
-  probes.push(await probe('read space', `/v1/spaces/${encodeURIComponent(space)}`, token, space));
-  probes.push(await probe('list webhooks', '/v1/webhooks', token, space));
-  probes.push(await probe('list account', '/v1/account', token, space));
-  probes.push(await probe('list payments', '/v1/payments?limit=1', token, space));
-  probes.push(await probe('checkout sessions + Monime-Version caph.2025-08-23', '/v1/checkout-sessions?limit=1', token, space, {
-    extra: { 'Monime-Version': 'caph.2025-08-23' },
+  probes.push(await probe('root / platform status', '/', token, space, { extra: VER }));
+  probes.push(await probe('NO Space-Id (header check)', '/v1/checkout-sessions?limit=1', token, space, { withSpace: false, extra: VER }));
+  for (const ep of LIST_ENDPOINTS) {
+    probes.push(await probe(`list ${ep}`, `/v1/${ep}?limit=1`, token, space, { extra: VER }));
+  }
+  probes.push(await probe('read space', `/v1/spaces/${encodeURIComponent(space)}`, token, space, { extra: VER }));
+  probes.push(await probe('read account', '/v1/account', token, space, { extra: VER }));
+  probes.push(await probe('checkout + release caph.2025-06-20', '/v1/checkout-sessions?limit=1', token, space, {
+    extra: { 'Monime-Version': 'caph.2025-06-20' },
   }));
-  probes.push(await probe('checkout sessions + Monime-Version caph', '/v1/checkout-sessions?limit=1', token, space, {
-    extra: { 'Monime-Version': 'caph' },
+  probes.push(await probe('payments + release caph.2025-06-20', '/v1/payments?limit=1', token, space, {
+    extra: { 'Monime-Version': 'caph.2025-06-20' },
   }));
-  probes.push(await probe('root with Monime-Version', '/', token, space, { extra: { 'Monime-Version': 'caph.2025-08-23' } }));
+  probes.push(await probe('POST payment-codes (write)', '/v1/payment-codes', token, space, {
+    method: 'POST',
+    extra: { ...VER, 'Idempotency-Key': `probe-${Date.now()}` },
+    payload: {
+      name: 'Salone connectivity probe',
+      mode: 'one_time',
+      amount: { currency: 'SLE', value: 100 },
+      duration: '10m',
+    },
+  }));
+  probes.push(await probe('GET checkout-session by id', '/v1/checkout-sessions/csk-probe-does-not-exist', token, space, {
+    extra: VER,
+  }));
+  probes.push(await probe('POST checkout-session (create)', '/v1/checkout-sessions', token, space, {
+    method: 'POST',
+    extra: { ...VER, 'Idempotency-Key': `probe-${Date.now()}` },
+    payload: {
+      name: 'Salone probe order',
+      lineItems: [
+        { type: 'custom', name: 'Connectivity probe', price: { currency: 'SLE', value: 100 }, quantity: 1 },
+      ],
+      metadata: { probe: 'monime-status' },
+    },
+  }));
 
   return json({
     tokenPrefix: `${token.slice(0, 9)}…(${token.length} chars)`,
