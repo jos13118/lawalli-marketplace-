@@ -55,7 +55,7 @@ export const FALLBACK_PROVIDERS: PaymentProviderDef[] = [
     enabled: true,
     test_mode: true,
     countries: ['SL'],
-    currencies: ['SLE', 'USD'],
+    currencies: ['SLE'],
     methods: ['mobile_money', 'card', 'bank_transfer', 'ussd', 'wallet'],
     note: "Sierra Leone's gateway — Orange Money, Afrimoney, cards, banks & wallets.",
   },

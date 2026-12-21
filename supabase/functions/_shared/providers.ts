@@ -8,6 +8,8 @@ export type CreateArgs = {
   reference: string;
   amountUsd: number;
   currency: string;
+  /** USD -> `currency` multiplier from settings.currencies (1 for USD). */
+  currencyRate?: number;
   email: string;
   callbackUrl: string;
   description: string;
@@ -16,6 +18,8 @@ export type CreateArgs = {
 export type VerifyArgs = {
   providerReference: string;
   expectedAmountUsd: number;
+  /** Same rate used at create time, so we can convert the provider's answer back to USD. */
+  currencyRate?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -247,6 +251,15 @@ function monimeHeaders(idempotencyKey?: string): Record<string, string> {
 }
 
 function monimeError(data: Record<string, unknown> | null, status: number): string {
+  // Monime's error envelope: { success:false, error:{ code, reason, message, details } }
+  const err = data?.error as Record<string, unknown> | undefined;
+  if (err && typeof err.message === 'string' && err.message) {
+    const reason = typeof err.reason === 'string' && err.reason ? ` [${err.reason}]` : '';
+    const details = Array.isArray(err.details) && err.details.length
+      ? ` — ${err.details.map((d) => (typeof d === 'string' ? d : JSON.stringify(d))).join(', ')}`
+      : '';
+    return `Monime: ${err.message}${reason}${details} (${status})`;
+  }
   const messages = data?.messages;
   const first = Array.isArray(messages) && messages.length ? messages[0] : null;
   if (typeof first === 'string') return first;
@@ -255,6 +268,9 @@ function monimeError(data: Record<string, unknown> | null, status: number): stri
     if (typeof msg === 'string') return msg;
   }
   if (typeof data?.message === 'string') return data.message;
+  if (data && Object.keys(data).length) {
+    return `Monime request failed (${status}): ${JSON.stringify(data).slice(0, 300)}`;
+  }
   return `Monime request failed (${status})`;
 }
 
@@ -266,7 +282,12 @@ async function monimeCreate(a: CreateArgs): Promise<ProviderResult> {
       // `name` is capped at 64 characters by Monime.
       name: `Salone order ${a.reference}`.slice(0, 64),
       mode: 'one_time',
-      amount: { currency: a.currency, value: toMinorUnits(a.amountUsd, a.currency) },
+      amount: {
+        currency: a.currency,
+        // Prices are stored in USD; convert to the checkout currency so the
+        // buyer is charged what the page showed (e.g. $20 -> Le 454 at 22.7).
+        value: toMinorUnits(a.amountUsd * (a.currencyRate ?? 1), a.currency),
+      },
       // Give the buyer an hour to dial the code before it expires.
       duration: '1h',
       reference: a.reference.slice(0, 64),
@@ -304,7 +325,12 @@ async function monimeVerify(a: VerifyArgs): Promise<ProviderVerification> {
   return {
     // Monime only reports `completed` once the money has actually landed.
     verified: res.ok && data?.success === true && status === 'completed',
-    amount: minor !== undefined && currency ? fromMinorUnits(minor, currency) : undefined,
+    // Convert the provider's local amount back to USD so it can be compared
+    // against orders.total_usd with the same rate used at create time.
+    amount:
+      minor !== undefined && currency
+        ? fromMinorUnits(minor, currency) / (a.currencyRate ?? 1)
+        : undefined,
     currency,
     method: 'ussd',
     raw: (data ?? {}) as Record<string, unknown>,

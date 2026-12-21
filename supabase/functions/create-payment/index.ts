@@ -61,6 +61,22 @@ Deno.serve(async (req) => {
     const { data: profile } = await ADMIN.from('profiles').select('email, username').eq('id', userData.user.id).single();
     const email = userData.user.email ?? `${profile?.username ?? 'buyer'}@lawalli.local`;
 
+    // Prices are stored in USD but the buyer checks out in their own currency.
+    // Convert with the same rate verify-payment will use, so the amount the
+    // gateway charges matches the amount shown on screen.
+    const rate = await (async () => {
+      const code = (order.currency ?? 'USD').toUpperCase();
+      if (code === 'USD') return 1;
+      try {
+        const { data } = await ADMIN.from('settings').select('value').eq('key', 'currencies').single();
+        const list = (data?.value ?? []) as Array<{ code: string; rate: number }>;
+        const r = Number(list.find((c) => c.code === code)?.rate);
+        return Number.isFinite(r) && r > 0 ? r : 1;
+      } catch {
+        return 1;
+      }
+    })();
+
     const { data: urlSetting } = await ADMIN.from('settings').select('value').eq('key', 'platform').single();
     const siteUrl = (urlSetting?.value as { site_url?: string } | undefined)?.site_url
       ?? Deno.env.get('SITE_URL')
@@ -70,6 +86,7 @@ Deno.serve(async (req) => {
       reference: order.reference,
       amountUsd: Number(order.total_usd),
       currency: order.currency,
+      currencyRate: rate,
       email,
       callbackUrl: `${siteUrl}/checkout/callback?order=${order.id}`,
       description: `Salone order ${order.reference}`,

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { FALLBACK_CURRENCIES, formatMoney } from '../lib/currencies';
-import { detectCountry } from '../lib/countries';
+import { COUNTRIES, detectCountry } from '../lib/countries';
 import { FALLBACK_PROVIDERS } from '../lib/payments';
 import type { CurrencyDef, HomeContent, PaymentProviderDef, PlatformSettings } from '../types';
 
@@ -102,7 +102,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     if (!country) return;
     const stored = readStored(CURRENCY_KEY);
     if (stored) return;
-    const match = currencies.find((c) => c.countries.includes(country));
+    // Prefer the country's own currency (SL -> SLE). Generic currencies like
+    // USD are listed for many countries and would otherwise always win the
+    // find() below, leaving Sierra Leonean buyers on a currency their local
+    // gateway cannot charge.
+    const native = COUNTRIES.find((c) => c.code === country)?.currency;
+    const match =
+      (native ? currencies.find((c) => c.code === native) : undefined) ??
+      currencies.find((c) => c.countries.includes(country));
     if (match && match.code !== currencyCode) setCurrencyCode(match.code);
   }, [country, currencies]); // eslint-disable-line react-hooks/exhaustive-deps
 

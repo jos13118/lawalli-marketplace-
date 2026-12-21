@@ -13,6 +13,20 @@ const ADMIN = createClient(
   { auth: { persistSession: false } },
 );
 
+/** USD -> checkout-currency multiplier from settings.currencies (1 when unknown/USD). */
+async function currencyRate(currency: string | null | undefined): Promise<number> {
+  const code = (currency ?? 'USD').toUpperCase();
+  if (code === 'USD') return 1;
+  try {
+    const { data } = await ADMIN.from('settings').select('value').eq('key', 'currencies').single();
+    const list = (data?.value ?? []) as Array<{ code: string; rate: number }>;
+    const rate = Number(list.find((c) => c.code === code)?.rate);
+    return Number.isFinite(rate) && rate > 0 ? rate : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export async function settleOrder(orderId: string, provider: string, reference: string, raw: Record<string, unknown>) {
   const { data: order } = await ADMIN
     .from('orders')
@@ -28,6 +42,7 @@ export async function settleOrder(orderId: string, provider: string, reference: 
   const check = await verifyPayment(provider as 'paystack', {
     providerReference: reference,
     expectedAmountUsd: Number(order.total_usd),
+    currencyRate: await currencyRate(order.currency),
   });
 
   if (!check.verified) return { ok: false, error: 'Payment not confirmed by provider' };
