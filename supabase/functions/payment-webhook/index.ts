@@ -4,7 +4,7 @@
 // still re-queries the provider, so a forged webhook can never mark an order paid.
 
 import { corsHeaders, hmac, json, timingSafeEqual } from '../_shared/payments.ts';
-import { settleOrder } from '../verify-payment/index.ts';
+import { settleOrder } from '../_shared/settle.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ADMIN = createClient(
