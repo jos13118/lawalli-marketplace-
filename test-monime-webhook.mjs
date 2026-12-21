@@ -1,5 +1,5 @@
 // Verifies Monime webhook signature handling on the deployed edge function.
-const SECRET = '1cdb06c3-c42e-4b02-a9e7-f54ebc7167fb';
+const SECRET = '7wIiLozqWoZn0MYI6gZfFjCyCiIKF9EvN8h4N3K1Dn49pPEh';
 const URL_ = 'https://xtexxmpfpzvcmxleciqc.supabase.co/functions/v1/payment-webhook?provider=monime';
 
 const sign = async (secret, t, body) => {
