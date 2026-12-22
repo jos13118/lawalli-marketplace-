@@ -47,7 +47,11 @@ export default function SellerEarnings() {
       const [walletRow, history, overview] = await Promise.all([
         api.seller.wallet(user.id),
         api.seller.withdrawals(user.id),
-        isAdmin ? api.seller.commission() : Promise.resolve(null),
+        // Commission is only available once migration 0015 is applied; a
+        // missing RPC must not take the whole page down with it.
+        isAdmin
+          ? api.seller.commission().catch(() => null)
+          : Promise.resolve(null),
       ]);
       setWallet(walletRow);
       setWithdrawals(history);
