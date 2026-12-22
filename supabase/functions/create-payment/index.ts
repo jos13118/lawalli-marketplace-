@@ -5,7 +5,7 @@
 // provider webhook can do that, after the provider itself confirms the money.
 
 import { corsHeaders, json } from '../_shared/payments.ts';
-import { createPayment, isProvider } from '../_shared/providers.ts';
+import { createPayment, isProvider, providerConfigured } from '../_shared/providers.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ADMIN = createClient(
@@ -49,6 +49,30 @@ Deno.serve(async (req) => {
     const config = providers.find((p) => p.id === provider);
 
     if (!config || config.enabled !== true) return json({ error: 'Payment provider is disabled' }, 403);
+
+    // Readiness first: a gateway that is switched on but has no API key would
+    // otherwise detonate halfway through the buyer's payment with a bare 500.
+    if (!providerConfigured(provider)) {
+      const ready = providers.filter(
+        (p) =>
+          p.id !== provider &&
+          p.enabled === true &&
+          typeof p.id === 'string' &&
+          isProvider(p.id) &&
+          providerConfigured(p.id),
+      );
+      const hint = ready.length
+        ? ` Please pay with ${ready.map((p) => p.name).join(' or ')}.`
+        : ' Please contact support — no payment gateway is configured yet.';
+      return json(
+        {
+          error: `${String(config.name ?? provider)} is not configured for payments yet.${hint}`,
+          code: 'provider_not_configured',
+        },
+        503,
+      );
+    }
+
     const supportedCountries = (config.countries as string[] | undefined) ?? [];
     const supportedCurrencies = (config.currencies as string[] | undefined) ?? [];
     if (country && supportedCountries.length && !supportedCountries.includes(country)) {
@@ -88,6 +112,16 @@ Deno.serve(async (req) => {
       originUrl ||
       'http://localhost:5173';
 
+    // What this order already holds at the provider, so a repeat click reuses a
+    // still-live payment code instead of duplicating it (or reviving a dead one).
+    const { data: paymentRow } = await ADMIN
+      .from('payments')
+      .select('provider_reference')
+      .eq('order_id', order.id)
+      .eq('provider', provider)
+      .maybeSingle();
+    const existingReference = (paymentRow?.provider_reference ?? null) as string | null;
+
     const result = await createPayment(provider, {
       reference: order.reference,
       amountUsd: Number(order.total_usd),
@@ -96,6 +130,8 @@ Deno.serve(async (req) => {
       email,
       callbackUrl: `${siteUrl}/checkout/callback?order=${order.id}`,
       description: `Salone order ${order.reference}`,
+      // Reuse the code this order already holds while it is still dialable.
+      existingReference: existingReference ?? undefined,
     });
 
     await ADMIN.from('payments').update({

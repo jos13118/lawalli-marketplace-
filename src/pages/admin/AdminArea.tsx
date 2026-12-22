@@ -10,6 +10,7 @@ import {
   Banknote,
   Scale,
   Settings,
+  Wallet,
   ExternalLink,
   LogOut,
 } from 'lucide-react';
@@ -34,6 +35,10 @@ const NAV = [
   { to: '/admin/products', end: false, icon: Package, labelKey: 'admin.products' },
   { to: '/admin/orders', end: false, icon: Receipt, labelKey: 'admin.orders' },
   { to: '/admin/payments', end: false, icon: CreditCard, labelKey: 'admin.payments' },
+  // The administrator is not a seller, but the platform's 5% commission is
+  // theirs: /seller/earnings shows the commission balance and takes the
+  // withdrawal request (RequireSeller admits admins).
+  { to: '/seller/earnings', end: false, icon: Wallet, labelKey: 'seller.earnings' },
   { to: '/admin/withdrawals', end: false, icon: Banknote, labelKey: 'admin.withdrawals' },
   { to: '/admin/disputes', end: false, icon: Scale, labelKey: 'admin.disputes' },
   { to: '/admin/settings', end: false, icon: Settings, labelKey: 'admin.settings' },

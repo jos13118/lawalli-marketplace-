@@ -16,7 +16,7 @@ import { EmptyState } from '../components/ui/Feedback';
 export default function Checkout() {
   const { t } = useI18n();
   const { lines, subtotalUsd, reload } = useCart();
-  const { money, currency, currencies, setCurrency, country, setCountry, providers, commissionRate } =
+  const { money, currency, currencies, setCurrency, country, setCountry, providers, commissionRate, platform } =
     useSettings();
   const { user } = useAuth();
   const toast = useToast();
@@ -25,10 +25,28 @@ export default function Checkout() {
   const [note, setNote] = useState('');
   const [provider, setProvider] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Which gateways are actually keyed server-side. null = still loading, in
+  // which case we show everything and let the server reject with a real reason.
+  const [configured, setConfigured] = useState<Record<string, boolean> | null>(null);
 
-  const available = useMemo(
+  const eligible = useMemo(
     () => availableProviders(providers, country, currency.code),
     [providers, country, currency.code],
+  );
+
+  React.useEffect(() => {
+    let alive = true;
+    void api.orders.configured().then((map) => {
+      if (alive && Object.keys(map).length) setConfigured(map);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const available = useMemo(
+    () => (configured ? eligible.filter((p) => configured[p.id] !== false) : eligible),
+    [eligible, configured],
   );
 
   const selected = available.find((p) => p.id === provider) ?? available[0] ?? null;
@@ -186,9 +204,18 @@ export default function Checkout() {
               <div className="mt-4 flex items-start gap-3 rounded-xl border border-warn-500/40 bg-warn-500/10 p-4">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn-400" />
                 <div>
-                  <p className="text-sm font-semibold text-warn-400">{t('checkout.noProviders')}</p>
+                  <p className="text-sm font-semibold text-warn-400">
+                    {eligible.length === 0
+                      ? t('checkout.noProviders')
+                      : 'The payment gateway for this selection is not configured yet.'}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-400">
+                    {eligible.length === 0
+                      ? 'Try another country or currency — Monime (Sierra Leone) accepts Orange Money and Afrimoney.'
+                      : 'Pick a different country or currency, or contact support to complete your order.'}
+                  </p>
                   <a
-                    href={`mailto:${'support@lawalli.com'}`}
+                    href={`mailto:${platform.support_email}`}
                     className="mt-1 block text-xs text-ink-300 underline"
                   >
                     Contact support

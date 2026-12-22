@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { FALLBACK_CURRENCIES, formatMoney } from '../lib/currencies';
-import { COUNTRIES, detectCountry } from '../lib/countries';
-import { FALLBACK_PROVIDERS } from '../lib/payments';
+import { COUNTRIES } from '../lib/countries';
+import { FALLBACK_PROVIDERS, availableProviders } from '../lib/payments';
 import type { CurrencyDef, HomeContent, PaymentProviderDef, PlatformSettings } from '../types';
 
 interface SettingsValue {
@@ -47,6 +47,12 @@ const SettingsContext = createContext<SettingsValue | null>(null);
 const CURRENCY_KEY = 'lawalli.currency';
 const COUNTRY_KEY = 'lawalli.country';
 
+/** Sierra Leone first: it is the only country with a live gateway (Monime) and
+ *  the marketplace's home market, so a fresh visitor lands on a checkout that
+ *  can actually take their money. */
+const DEFAULT_COUNTRY = 'SL';
+const DEFAULT_CURRENCY = 'SLE';
+
 function readStored(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -63,10 +69,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [providers, setProviders] = useState<PaymentProviderDef[]>([]);
   const [commissionRate, setCommissionRate] = useState(10);
   const [country, setCountryState] = useState<string | null>(
-    readStored(COUNTRY_KEY) ?? detectCountry(),
+    readStored(COUNTRY_KEY) ?? DEFAULT_COUNTRY,
   );
   const [currencyCode, setCurrencyCode] = useState<string>(
-    readStored(CURRENCY_KEY) ?? import.meta.env.VITE_DEFAULT_CURRENCY ?? 'USD',
+    readStored(CURRENCY_KEY) ?? import.meta.env.VITE_DEFAULT_CURRENCY ?? DEFAULT_CURRENCY,
   );
 
   useEffect(() => {
@@ -112,6 +118,28 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       currencies.find((c) => c.countries.includes(country));
     if (match && match.code !== currencyCode) setCurrencyCode(match.code);
   }, [country, currencies]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Repair an impossible country + currency pairing (e.g. Sierra Leone with AED,
+  // which no gateway charges). Without this the checkout dead-ends on
+  // "No payment provider is available for your country yet".
+  useEffect(() => {
+    if (!ready || !providers.length || !country) return;
+    if (availableProviders(providers, country, currencyCode).length > 0) return;
+    const native = COUNTRIES.find((c) => c.code === country)?.currency;
+    const candidates = [
+      ...(native ? [native] : []),
+      ...currencies.map((c) => c.code),
+      'SLE',
+      'USD',
+    ];
+    const usable = candidates.find(
+      (code) =>
+        code !== currencyCode &&
+        currencies.some((c) => c.code === code) &&
+        availableProviders(providers, country, code).length > 0,
+    );
+    if (usable) setCurrencyCode(usable);
+  }, [ready, providers, country, currencyCode, currencies]);
 
   const setCurrency = useCallback((code: string) => {
     setCurrencyCode(code);

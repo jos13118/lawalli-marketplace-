@@ -19,9 +19,31 @@ import type {
   Review,
   Wallet,
   Withdrawal,
+  CommissionOverview,
   EfootballStock,
   DeliveredCredential,
 } from '../types';
+
+/**
+ * supabase-js collapses every non-2xx Edge Function response into the generic
+ * "Edge Function returned a non-2xx status code", which tells a buyer nothing
+ * and an operator even less. Our functions always answer `{ error: "…" }`, so
+ * read the body back out and surface the real reason.
+ */
+async function functionErrorMessage(error: unknown): Promise<string> {
+  const err = error as { message?: string; context?: Response };
+  const ctx = err?.context;
+  if (ctx && typeof ctx.json === 'function') {
+    try {
+      const body = (await ctx.json()) as { error?: unknown; message?: unknown };
+      if (typeof body?.error === 'string' && body.error) return body.error;
+      if (typeof body?.message === 'string' && body.message) return body.message;
+    } catch {
+      // body was not JSON — fall through to the generic message
+    }
+  }
+  return err?.message ?? 'Request failed';
+}
 
 export interface ProductFilters {
   q?: string;
@@ -387,8 +409,8 @@ export const api = {
       const { data, error } = await supabase.functions.invoke('create-payment', {
         body: { order_id: orderId, provider, country },
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      if (error) throw new Error(await functionErrorMessage(error));
+      if (data?.error) throw new Error(String(data.error));
       return { url: data.url as string };
     },
 
@@ -396,8 +418,27 @@ export const api = {
       const { data, error } = await supabase.functions.invoke('verify-payment', {
         body: { order_id: orderId, provider, provider_reference: providerReference },
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      if (error) throw new Error(await functionErrorMessage(error));
+      if (data?.error) throw new Error(String(data.error));
+    },
+
+    /**
+     * Which gateways actually have their API credentials configured server-side.
+     * Never returns secrets — only booleans — so checkout can skip a gateway
+     * that would otherwise fail mid-payment.
+     */
+    async configured(): Promise<Record<string, boolean>> {
+      try {
+        const { data, error } = await supabase.functions.invoke('payment-methods');
+        if (error || !data?.providers) return {};
+        const out: Record<string, boolean> = {};
+        for (const p of data.providers as Array<{ id: string; configured: boolean }>) {
+          out[p.id] = Boolean(p.configured);
+        }
+        return out;
+      } catch {
+        return {};
+      }
     },
 
     /**
@@ -509,13 +550,32 @@ export const api = {
       amountUsd: number,
       method: string,
       destination: Record<string, string>,
+      source: 'auto' | 'seller_earnings' | 'platform_commission' = 'auto',
     ): Promise<void> {
       const { error } = await supabase.rpc('request_withdrawal', {
         p_amount_usd: amountUsd,
         p_method: method,
         p_destination: destination,
+        p_source: source,
       });
       if (error) throw new Error(error.message);
+    },
+
+    /**
+     * Platform commission the administrator has actually collected (real,
+     * provider-confirmed orders) minus commission already requested or paid.
+     * Non-administrators get zeros — this is not a seller's business.
+     */
+    async commission(): Promise<CommissionOverview> {
+      const { data, error } = await supabase.rpc('get_commission_overview');
+      if (error) throw new Error(error.message);
+      return (data as CommissionOverview) ?? {
+        is_admin: false,
+        earned_usd: 0,
+        requested_usd: 0,
+        paid_usd: 0,
+        available_usd: 0,
+      };
     },
   },
 

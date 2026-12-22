@@ -11,44 +11,68 @@ import { StatusPill, Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock, Spinner } from '../../components/ui/Feedback';
 import { Modal } from '../../components/ui/Modal';
 import { Field, Input, Select } from '../../components/ui/Field';
-import type { Wallet as WalletRow, Withdrawal } from '../../types';
+import type { CommissionOverview, Wallet as WalletRow, Withdrawal } from '../../types';
 
 const MIN_WITHDRAWAL = 5;
 
 export default function SellerEarnings() {
   const { t } = useI18n();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { money, commissionRate } = useSettings();
   const toast = useToast();
 
   const [wallet, setWallet] = useState<WalletRow | null>(null);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [commission, setCommission] = useState<CommissionOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<'seller_earnings' | 'platform_commission'>('seller_earnings');
   const [form, setForm] = useState<{ amount: string; method: string; destination: string }>({
     amount: '',
     method: WITHDRAWAL_METHODS[0].id,
     destination: '',
   });
 
+  const sellerAvailable = wallet?.available_usd ?? 0;
+  // The platform's 5% commission never enters a wallet — it is collected on
+  // confirmed orders. Administrators withdraw it from here instead.
+  const commissionAvailable = commission?.available_usd ?? 0;
+  const withdrawable = isAdmin ? Math.max(sellerAvailable, commissionAvailable) : sellerAvailable;
+  const canWithdraw = withdrawable >= MIN_WITHDRAWAL;
+
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [walletRow, history] = await Promise.all([
+      const [walletRow, history, overview] = await Promise.all([
         api.seller.wallet(user.id),
         api.seller.withdrawals(user.id),
+        isAdmin ? api.seller.commission() : Promise.resolve(null),
       ]);
       setWallet(walletRow);
       setWithdrawals(history);
+      setCommission(overview);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Keep the "withdraw from" selector pointing at a pot that actually exists —
+  // an admin with only commission must not sit on an empty seller_earnings pot.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const options: Array<'seller_earnings' | 'platform_commission'> = [];
+    if (sellerAvailable >= MIN_WITHDRAWAL) options.push('seller_earnings');
+    if (commissionAvailable >= MIN_WITHDRAWAL) options.push('platform_commission');
+    if (options.length > 0 && !options.includes(source)) setSource(options[0]);
+  }, [isAdmin, sellerAvailable, commissionAvailable, source]);
+
+  const balanceFor = (s: 'seller_earnings' | 'platform_commission') =>
+    s === 'platform_commission' ? commissionAvailable : sellerAvailable;
 
   const doSubmit = async () => {
     const amount = Number(form.amount);
@@ -56,8 +80,14 @@ export default function SellerEarnings() {
       toast.error(`Minimum withdrawal is $${MIN_WITHDRAWAL}`);
       return;
     }
-    if (amount > (wallet?.available_usd ?? 0)) {
-      toast.error('Amount exceeds your available balance');
+    const chosen: 'seller_earnings' | 'platform_commission' =
+      isAdmin && source === 'platform_commission' ? 'platform_commission' : 'seller_earnings';
+    if (amount > balanceFor(chosen)) {
+      toast.error(
+        chosen === 'platform_commission'
+          ? 'Amount exceeds the available commission balance'
+          : 'Amount exceeds your available balance',
+      );
       return;
     }
     if (!form.destination.trim()) {
@@ -68,7 +98,7 @@ export default function SellerEarnings() {
     try {
       await api.seller.requestWithdrawal(amount, form.method, {
         account: form.destination.trim(),
-      });
+      }, chosen);
       toast.success('Withdrawal requested — the administrator will review it shortly');
       setOpen(false);
       setForm({ amount: '', method: WITHDRAWAL_METHODS[0].id, destination: '' });
@@ -95,11 +125,24 @@ export default function SellerEarnings() {
           type="button"
           className="btn-primary text-sm"
           onClick={() => setOpen(true)}
-          disabled={(wallet?.available_usd ?? 0) < MIN_WITHDRAWAL}
+          disabled={!canWithdraw}
         >
           <Plus className="h-4 w-4" /> {t('seller.requestWithdrawal')}
         </button>
       </div>
+
+      {isAdmin && commission?.is_admin && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 py-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-gold-400">Platform commission (5%)</p>
+            <p className="mt-0.5 text-sm text-ink-300">
+              {money(commission.earned_usd)} collected · {money(commission.requested_usd)} requested ·{' '}
+              {money(commission.paid_usd)} paid out
+            </p>
+          </div>
+          <p className="text-lg font-bold text-gold-400">{money(commission.available_usd)}</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
@@ -148,7 +191,7 @@ export default function SellerEarnings() {
                 type="button"
                 className="btn-primary mt-1"
                 onClick={() => setOpen(true)}
-                disabled={(wallet?.available_usd ?? 0) < MIN_WITHDRAWAL}
+                disabled={!canWithdraw}
               >
                 {t('seller.requestWithdrawal')}
               </button>
@@ -156,11 +199,12 @@ export default function SellerEarnings() {
           />
         ) : (
           <div className="card overflow-x-auto">
-            <table className="table-app min-w-[640px]">
+            <table className="table-app min-w-[760px]">
               <thead>
                 <tr>
                   <th>{t('common.date')}</th>
                   <th>{t('common.total')}</th>
+                  <th>From</th>
                   <th>Method</th>
                   <th>Destination</th>
                   <th>{t('common.status')}</th>
@@ -172,6 +216,9 @@ export default function SellerEarnings() {
                   <tr key={w.id}>
                     <td>{new Date(w.created_at).toLocaleDateString()}</td>
                     <td className="font-semibold text-gold-400">{money(w.amount_usd)}</td>
+                    <td className="text-ink-400">
+                      {w.source === 'platform_commission' ? 'Commission' : 'Earnings'}
+                    </td>
                     <td className="capitalize">{w.method.replace(/_/g, ' ')}</td>
                     <td className="max-w-[180px] truncate text-ink-400">
                       {Object.values(w.destination ?? {}).join(' · ') || '—'}
@@ -192,7 +239,7 @@ export default function SellerEarnings() {
         open={open}
         onClose={() => setOpen(false)}
         title={t('seller.requestWithdrawal')}
-        description={`Available: ${money(wallet?.available_usd ?? 0)} · minimum $${MIN_WITHDRAWAL}`}
+        description={`Available: ${money(withdrawable)} · minimum $${MIN_WITHDRAWAL}`}
         footer={
           <>
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
@@ -211,6 +258,27 @@ export default function SellerEarnings() {
         }
       >
         <form onSubmit={(e) => { e.preventDefault(); void doSubmit(); }} className="space-y-4">
+          {isAdmin && (sellerAvailable >= MIN_WITHDRAWAL || commissionAvailable >= MIN_WITHDRAWAL) && (
+            <Field label="Withdraw from" hint="Commission is the platform's 5% share of confirmed orders">
+              <Select
+                value={source}
+                onChange={(e) =>
+                  setSource(e.target.value as 'seller_earnings' | 'platform_commission')
+                }
+              >
+                {sellerAvailable >= MIN_WITHDRAWAL && (
+                  <option value="seller_earnings">
+                    Seller earnings — {money(sellerAvailable)}
+                  </option>
+                )}
+                {commissionAvailable >= MIN_WITHDRAWAL && (
+                  <option value="platform_commission">
+                    Platform commission — {money(commissionAvailable)}
+                  </option>
+                )}
+              </Select>
+            </Field>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={`Amount (USD)`} required>
               <Input

@@ -225,11 +225,27 @@ export interface Withdrawal {
   method: string;
   destination: Record<string, string>;
   status: WithdrawalStatus;
+  /** Which balance the money came from: seller earnings, or the platform's
+   *  collected commission (administrators only). */
+  source?: 'seller_earnings' | 'platform_commission';
   admin_note: string | null;
   processed_at: string | null;
   created_at: string;
   // joined
   seller?: Pick<Profile, 'id' | 'username' | 'display_name' | 'country'>;
+}
+
+/** Platform commission, as reported by get_commission_overview(). */
+export interface CommissionOverview {
+  is_admin: boolean;
+  /** Commission collected on provider-confirmed orders. */
+  earned_usd: number;
+  /** Reserved by pending or approved withdrawal requests. */
+  requested_usd: number;
+  /** Already paid out. */
+  paid_usd: number;
+  /** What the administrator can withdraw right now. */
+  available_usd: number;
 }
 
 export interface Review {

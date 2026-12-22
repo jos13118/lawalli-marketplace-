@@ -77,6 +77,7 @@ export default function AdminWithdrawals() {
               <tr>
                 <th>Seller</th>
                 <th>{t('common.total')}</th>
+                <th>From</th>
                 <th>Method</th>
                 <th>Destination</th>
                 <th>{t('common.status')}</th>
@@ -96,6 +97,9 @@ export default function AdminWithdrawals() {
                     </span>
                   </td>
                   <td className="font-semibold text-gold-400">{money(w.amount_usd)}</td>
+                  <td className="text-ink-400">
+                    {w.source === 'platform_commission' ? 'Commission' : 'Earnings'}
+                  </td>
                   <td className="capitalize text-ink-300">{w.method.replace(/_/g, ' ')}</td>
                   <td className="max-w-[200px] truncate text-ink-300">
                     {Object.values(w.destination ?? {}).join(' · ') || '—'}

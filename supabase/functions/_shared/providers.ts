@@ -13,6 +13,9 @@ export type CreateArgs = {
   email: string;
   callbackUrl: string;
   description: string;
+  /** A payment code this order already holds, so a repeat click reuses the
+   *  still-live code instead of minting (or worse, re-reading) a dead one. */
+  existingReference?: string;
 };
 
 export type VerifyArgs = {
@@ -274,10 +277,51 @@ function monimeError(data: Record<string, unknown> | null, status: number): stri
   return `Monime request failed (${status})`;
 }
 
+/** Reads one payment code straight from Monime. Null when it no longer exists. */
+async function getMonimePaymentCode(providerReference: string): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await fetch(`${MONIME_API}/v1/payment-codes/${encodeURIComponent(providerReference)}`, {
+      headers: monimeHeaders(),
+    });
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const code = data?.result as Record<string, unknown> | undefined;
+    return res.ok && data?.success === true && code ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Still dialable: pending, has a USSD string, and has not passed its expiry. */
+function isLivePaymentCode(code: Record<string, unknown>): boolean {
+  if (code.status !== 'pending') return false;
+  if (typeof code.ussdCode !== 'string' || !code.ussdCode) return false;
+  const exp = typeof code.expireTime === 'string' ? Date.parse(code.expireTime) : NaN;
+  return !Number.isFinite(exp) || exp > Date.now();
+}
+
 async function monimeCreate(a: CreateArgs): Promise<ProviderResult> {
+  // A buyer who clicks "Pay" twice — or comes back after the code expired —
+  // must never be handed a dead code. Reuse it while Monime still reports it
+  // pending; only mint a replacement when it is genuinely gone.
+  if (a.existingReference) {
+    const existing = await getMonimePaymentCode(a.existingReference);
+    if (existing && isLivePaymentCode(existing)) {
+      return {
+        providerReference: existing.id as string,
+        redirectUrl: '',
+        ussdCode: existing.ussdCode as string,
+        expiresAt: typeof existing.expireTime === 'string' ? existing.expireTime : undefined,
+        raw: { result: existing, reused: true },
+      };
+    }
+  }
+
   const res = await fetch(`${MONIME_API}/v1/payment-codes`, {
     method: 'POST',
-    headers: monimeHeaders(a.reference),
+    // Monime replays the original response for a repeated Idempotency-Key —
+    // including a code that has since expired. Key each attempt so a
+    // replacement is genuinely new.
+    headers: monimeHeaders(`${a.reference}-${Date.now()}`),
     body: JSON.stringify({
       // `name` is capped at 64 characters by Monime.
       name: `Salone order ${a.reference}`.slice(0, 64),
@@ -365,4 +409,34 @@ export function verifyPayment(provider: ProviderId, args: VerifyArgs): Promise<P
     case 'paypal': return paypalVerify(args);
     case 'monime': return monimeVerify(args);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Readiness — which gateways can actually take money right now.
+//
+// A gateway switched on in `settings.payment_providers` but without its API
+// key would otherwise detonate mid-checkout with a bare 500. create-payment and
+// the storefront both ask this first. Only whether a secret exists is exposed —
+// never the secret itself.
+// ---------------------------------------------------------------------------
+const PROVIDER_SECRETS: Record<ProviderId, readonly string[]> = {
+  paystack: ['PAYSTACK_SECRET_KEY'],
+  flutterwave: ['FLUTTERWAVE_SECRET_KEY'],
+  stripe: ['STRIPE_SECRET_KEY'],
+  paypal: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
+  monime: ['MONIME_ACCESS_TOKEN', 'MONIME_SPACE_ID'],
+};
+
+export function missingProviderSecrets(provider: string): string[] {
+  const names = PROVIDER_SECRETS[provider as ProviderId];
+  return names ? names.filter((name) => !Deno.env.get(name)) : [];
+}
+
+export function providerConfigured(provider: string): boolean {
+  return missingProviderSecrets(provider).length === 0;
+}
+
+/** Gateways that are both switched on by the admin and fully keyed. */
+export function usableProviders(configuredIds: readonly string[]): string[] {
+  return PROVIDERS.filter((id) => configuredIds.includes(id) && providerConfigured(id));
 }
