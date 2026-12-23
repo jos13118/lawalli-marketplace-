@@ -429,7 +429,10 @@ export const api = {
      */
     async configured(): Promise<Record<string, boolean>> {
       try {
-        const { data, error } = await supabase.functions.invoke('payment-methods');
+        // payment-methods is a read-only GET endpoint — invoke() defaults to
+        // POST, which the function rejects, and the empty response would leave
+        // un-keyed gateways visible in checkout.
+        const { data, error } = await supabase.functions.invoke('payment-methods', { method: 'GET' });
         if (error || !data?.providers) return {};
         const out: Record<string, boolean> = {};
         for (const p of data.providers as Array<{ id: string; configured: boolean }>) {
