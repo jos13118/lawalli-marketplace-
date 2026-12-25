@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
@@ -48,12 +48,15 @@ export default function AuthCallback() {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>('working');
   const [message, setMessage] = useState<string>('');
-  const startedRef = useRef(false);
 
   useEffect(() => {
-    // React 18 StrictMode double-invokes effects in dev; only ever run once.
-    if (startedRef.current) return;
-    startedRef.current = true;
+    // React 18 StrictMode runs mount → cleanup → mount in development. A
+    // "run only once" ref is a trap here: the first run gets cancelled by its
+    // own cleanup, then the second mount sees the ref already set and returns
+    // without doing anything — leaving this page stuck on "Confirming your
+    // email…" forever (production only looked fine because StrictMode's
+    // double-invoke is dev-only). So give every mount its own run instead and
+    // let the cancelled one bail out at its next checkpoint.
     let cancelled = false;
 
     const fail = (text: string) => {
