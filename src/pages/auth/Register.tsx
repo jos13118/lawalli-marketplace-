@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { UserPlus, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -14,7 +14,6 @@ export default function Register() {
   const { signUp, refresh } = useAuth();
   const { currencies, setCurrency } = useSettings();
   const toast = useToast();
-  const navigate = useNavigate();
   const [params] = useSearchParams();
 
   const [form, setForm] = useState({
@@ -73,9 +72,12 @@ export default function Register() {
       const match = currencies.find((c) => c.code === countryDef?.currency);
       if (match) setCurrency(match.code);
       await refresh();
-      toast.success('Account created — welcome to Salone!');
-      if (form.role === 'seller') navigate('/sell', { replace: true });
-      else navigate('/', { replace: true });
+      // Email verification is enforced (mailer_autoconfirm is off), so signUp
+      // creates the account but NOT a session. Sending the user to home as a
+      // guest would leave them wondering why log-in fails — show the existing
+      // confirmation screen so they know to check their inbox.
+      setDone(true);
+      toast.success('Account created — check your email to confirm.');
     } catch (err) {
       const message = err instanceof Error ? err.message : t('common.error');
       setError(message);
@@ -91,7 +93,7 @@ export default function Register() {
         <div className="card w-full max-w-md p-7 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-ok-400" />
           <h1 className="mt-4 text-xl font-bold text-white">Confirm your email</h1>
-          <p className="mt-2 text-sm text-ink-400">{t('auth.resetSent')}</p>
+          <p className="mt-2 text-sm text-ink-400">{t('auth.confirmEmailSent')}</p>
           <Link to="/login" className="btn-primary mt-5 inline-flex">
             {t('auth.login')}
           </Link>

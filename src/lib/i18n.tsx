@@ -142,6 +142,7 @@ const en: Dict = {
   'auth.asSeller': 'I want to sell gaming accounts',
   'auth.terms': 'I agree to the Terms & Conditions and Privacy Policy',
   'auth.resetSent': 'Password reset link sent — check your email.',
+  'auth.confirmEmailSent': 'Confirmation link sent — check your email to activate your account.',
 
   // cart & checkout
   'cart.title': 'Shopping cart',
@@ -505,6 +506,7 @@ const fr: Dict = {
   'auth.asSeller': 'Je veux vendre des comptes de jeu',
   'auth.terms': "J'accepte les Conditions et la Politique de confidentialité",
   'auth.resetSent': 'Lien de réinitialisation envoyé — vérifiez votre e-mail.',
+  'auth.confirmEmailSent': 'Lien de confirmation envoyé — vérifiez votre e-mail pour activer votre compte.',
   'cart.title': 'Panier',
   'cart.empty': 'Votre panier est vide',
   'cart.emptySub': 'Parcourez le marché et ajoutez des comptes.',
@@ -856,6 +858,7 @@ const pt: Dict = {
   'auth.asSeller': 'Quero vender contas de jogos',
   'auth.terms': 'Aceito os Termos e a Política de Privacidade',
   'auth.resetSent': 'Link de reposição enviado — verifique o e-mail.',
+  'auth.confirmEmailSent': 'Link de confirmação enviado — verifique o e-mail para ativar a sua conta.',
   'cart.title': 'Carrinho de compras',
   'cart.empty': 'O seu carrinho está vazio',
   'cart.emptySub': 'Explore o mercado e adicione contas.',
