@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { I18nProvider } from './lib/i18n';
 import { SettingsProvider } from './context/SettingsContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -69,6 +70,7 @@ export default function App() {
           <AuthProvider>
             <CartProvider>
               <BrowserRouter>
+                <Analytics />
                 <Routes>
                   {/* Storefront + account (with shared chrome) */}
                   <Route
