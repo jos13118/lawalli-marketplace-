@@ -3,6 +3,7 @@
  * dashboard, admin dashboard). All reads and writes go to Supabase.
  */
 import { supabase, callRpc } from './supabase';
+import { absoluteUrl } from './site';
 import type {
   AdminOverview,
   AppNotification,
@@ -102,7 +103,10 @@ export const api = {
             locale: input.locale,
             role: input.role ?? 'buyer',
           },
-          emailRedirectTo: `${window.location.origin}/`,
+          // Must resolve to an origin on the Supabase "Redirect URLs" allowlist,
+          // otherwise GoTrue silently swaps it for the Site URL (this was the
+          // localhost:3000 confirmation-link bug). See src/lib/site.ts.
+          emailRedirectTo: absoluteUrl('/auth/callback'),
         },
       });
       if (error) throw new Error(error.message);
@@ -132,7 +136,9 @@ export const api = {
 
     async resetPassword(email: string) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+        // Recovery keeps its original destination (/login picks up the hash
+        // token via detectSessionInUrl and lands the user in their account).
+        redirectTo: absoluteUrl('/login'),
       });
       if (error) throw new Error(error.message);
     },

@@ -22,6 +22,7 @@ import OrderDetail from './pages/OrderDetail';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
+import AuthCallback from './pages/auth/AuthCallback';
 import Account from './pages/account/Account';
 import Messages from './pages/Messages';
 import Sell from './pages/Sell';
@@ -91,6 +92,8 @@ export default function App() {
                             <Route path="/login" element={<Login />} />
                             <Route path="/register" element={<Register />} />
                             <Route path="/forgot-password" element={<ForgotPassword />} />
+                            {/* Supabase Auth email links land here (confirm + recovery) */}
+                            <Route path="/auth/callback" element={<AuthCallback />} />
                             <Route
                               path="/orders"
                               element={
